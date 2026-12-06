@@ -129,20 +129,6 @@
   line-height: 1.2 !important;
 }
 
-/* Message cards */
-.history-message-card {
-  background: var(--gradient-surface) !important;
-  color: var(--color-heading) !important;
-  border: none !important;
-  border-radius: 0.75rem !important;
-  box-shadow: var(--shadow-soft) !important;
-}
-
-.history-message-card .ant-card-meta-title,
-.history-message-card .ant-card-meta-description {
-  color: inherit !important;
-}
-
 /* Container Layout */
 .containerx {
   display: grid;
