@@ -15,21 +15,20 @@ import { apiClient } from "./utils/api";
 
 type Note = { id: number; content: string; created_at: string };
 type View = "list" | "edit";
-type SaveState = "idle" | "saving" | "saved" | "error";
+type SaveState = "idle" | "dirty" | "saving" | "saved" | "error";
 
 // A personal, day-wise notepad -- shown to every logged-in role. Notes belong to whoever wrote
 // them (see controllers/notes.js on the backend); nothing here is shared across accounts.
 //
 // Styled after the iOS Notes app: a list of notes (bold first line as the title, a one-line
-// preview and the time underneath), a full-screen editor that saves by itself as you type, and a
-// search field. The day is picked from a strip of seven days that the arrows step back and forth
+// preview and the time underneath), a full-screen editor, and a search field. Nothing is sent while
+// you type: the note is saved once, when you leave it (back / Done) or close the Notepad. The day is picked from a strip of seven days that the arrows step back and forth
 // through, plus a date picker for jumping further.
 //
 // Editing uses PUT /notes/:id. If the server has no such route (404/405) it falls back to saving
 // the text as a new note for the same day and deleting the old one -- same content and day, but
 // the note's time becomes the time of the edit.
 
-const DEBOUNCE_MS = 800;
 let putUnsupported = false;
 
 const splitNote = (content: string) => {
@@ -71,8 +70,7 @@ const Notepad: React.FC = () => {
   const idRef = useRef<number | null>(null);
   const savedRef = useRef("");
   const dateRef = useRef("");
-  const timerRef = useRef<number | undefined>(undefined);
-  const queueRef = useRef<Promise<void>>(Promise.resolve());
+  const queueRef = useRef<Promise<boolean>>(Promise.resolve(true));
 
   const dateStr = selectedDate.format("YYYY-MM-DD");
   dateRef.current = dateStr;
@@ -154,21 +152,22 @@ const Notepad: React.FC = () => {
   };
 
   // One save at a time, in order; each reads the latest text when its turn comes.
-  const persist = useCallback((): Promise<void> => {
+  const persist = useCallback((): Promise<boolean> => {
     const task = queueRef.current.then(async () => {
       const content = textRef.current.trim();
       if (!content || content === savedRef.current.trim()) {
-        setSaveState((s) => (s === "saving" ? "saved" : s));
-        return;
+        return true;
       }
       setSaveState("saving");
       try {
         await writeNote(content);
         savedRef.current = content;
         setSaveState("saved");
+        return true;
       } catch {
         setSaveState("error");
-        message.error("Couldn't save the note -- it will retry as you type");
+        message.error("Couldn't save the note");
+        return false;
       }
     });
     queueRef.current = task;
@@ -178,15 +177,13 @@ const Notepad: React.FC = () => {
   const onType = (value: string) => {
     setText(value);
     textRef.current = value;
-    setSaveState("saving");
-    window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => void persist(), DEBOUNCE_MS);
+    setSaveState(value.trim() === savedRef.current.trim() ? "idle" : "dirty");
   };
 
   // Saves whatever is pending right now. An emptied existing note is deleted, like iOS does.
-  const flush = async () => {
-    window.clearTimeout(timerRef.current);
-    await persist();
+  // Resolves false if the save failed, so the caller can keep the editor open.
+  const flush = async (): Promise<boolean> => {
+    if (!(await persist())) return false;
     const id = idRef.current;
     if (id !== null && textRef.current.trim() === "") {
       idRef.current = null;
@@ -197,15 +194,17 @@ const Notepad: React.FC = () => {
         message.error("Failed to delete the empty note");
       }
     }
+    return true;
   };
 
   const closeEditor = async () => {
-    await flush();
-    setView("list");
+    if (await flush()) setView("list");
   };
 
   const closeModal = () => {
-    void flush();
+    void flush().then((ok) => {
+      if (!ok) message.warning("The last edit couldn't be saved");
+    });
     setOpen(false);
   };
 
@@ -217,14 +216,13 @@ const Notepad: React.FC = () => {
     setText(content);
     setStamp(n ? dayjs(n.created_at).format("D MMMM YYYY [at] hh:mm A") : "");
     setSaveState("idle");
-    queueRef.current = Promise.resolve();
+    queueRef.current = Promise.resolve(true);
     setView("edit");
     setTimeout(() => editorRef.current?.focus(), 50);
   };
 
   const removeNote = async () => {
     const id = idRef.current;
-    window.clearTimeout(timerRef.current);
     await queueRef.current;
     const id2 = idRef.current ?? id;
     textRef.current = "";
