@@ -746,11 +746,26 @@ button:focus-visible {
   margin: 0;
   color: var(--color-text);
 }
-.notepad__picker.ant-picker.is-active {
-  background: var(--notepad-accent);
+.notepad__arrow.ant-btn {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 36px;
+  padding: 0;
+  color: var(--color-text);
 }
-.notepad__picker.ant-picker.is-active .ant-picker-suffix {
-  color: #1b1b1b;
+.notepad__arrow.ant-btn:disabled {
+  opacity: 0.3;
+}
+.notepad__nav-actions {
+  display: flex;
+  align-items: center;
+}
+.notepad__status {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+.notepad__status.is-error {
+  color: var(--color-danger);
 }
 .notepad__section {
   margin-top: 4px;
