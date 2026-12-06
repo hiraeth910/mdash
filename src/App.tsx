@@ -13,6 +13,7 @@ import GamesPage from "./games";
 import Compare from "./compare";
 import ImagePasteStats from "./ImagePasteStats";
 import AdminBar from "./AdminBar";
+import Notepad from "./Notepad";
 import Users from "./users";
 import InsertHistory from "./InsertHistory";
 import HistoryTable from "./History";
@@ -179,6 +180,14 @@ const App: React.FC = () => {
           element={
             <ProtectedRoute allowedRoles={["superadmin"]}>
               <ImagePasteStats />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/notepad"
+          element={
+            <ProtectedRoute allowedRoles={["user", "admin", "superadmin"]}>
+              <Notepad />
             </ProtectedRoute>
           }
         />

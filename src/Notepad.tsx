@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, DatePicker, Input, Modal, Popconfirm, Spin, message } from "antd";
+import { Button, DatePicker, Input, Popconfirm, Spin, message } from "antd";
 import type { InputRef } from "antd";
 import {
   CalendarOutlined,
   DeleteOutlined,
   EditOutlined,
-  FileTextOutlined,
   LeftOutlined,
   RightOutlined,
   SearchOutlined,
@@ -20,7 +19,9 @@ type SaveState = "idle" | "dirty" | "saving" | "saved" | "error";
 // A personal, day-wise notepad -- shown to every logged-in role. Notes belong to whoever wrote
 // them (see controllers/notes.js on the backend); nothing here is shared across accounts.
 //
-// Styled after the iOS Notes app: a list of notes (bold first line as the title, a one-line
+// A full page (route /notepad), not a popup. On a wide screen it is two panes like Notes on iPad
+// or Mac -- the list on the left, the open note on the right -- and on a phone it shows one at a
+// time. Styled after the iOS Notes app: a list of notes (bold first line as the title, a one-line
 // preview and the time underneath), a full-screen editor, and a search field. Nothing is sent while
 // you type: the note is saved once, when you leave it (back / Done) or close the Notepad. The day is picked from a strip of seven days that the arrows step back and forth
 // through, plus a date picker for jumping further.
@@ -52,7 +53,6 @@ const dayLabel = (d: Dayjs) => {
 };
 
 const Notepad: React.FC = () => {
-  const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("list");
   const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
   const [windowEnd, setWindowEnd] = useState<Dayjs>(dayjs()); // last day shown in the strip
@@ -76,7 +76,6 @@ const Notepad: React.FC = () => {
   dateRef.current = dateStr;
 
   useEffect(() => {
-    if (!open) return;
     let cancelled = false;
     setLoading(true);
     (async () => {
@@ -92,7 +91,7 @@ const Notepad: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [open, dateStr]);
+  }, [dateStr]);
 
   // Seven consecutive days ending at windowEnd, oldest first.
   const strip = useMemo(() => Array.from({ length: 7 }, (_, i) => windowEnd.subtract(6 - i, "day")), [windowEnd]);
@@ -104,7 +103,9 @@ const Notepad: React.FC = () => {
 
   // Changes the selected day and scrolls the strip just enough to keep it in view. `edge` says
   // which side it should land on when it was off-screen.
-  const goToDate = (d: Dayjs, edge: "left" | "right" | "middle") => {
+  const goToDate = async (d: Dayjs, edge: "left" | "right" | "middle") => {
+    // Leave an open note first, so it is saved against the day it was written on.
+    if (view === "edit" && !(await closeEditor())) return;
     const today = dayjs();
     const day = d.isAfter(today, "day") ? today : d;
     setSelectedDate(day);
@@ -197,18 +198,14 @@ const Notepad: React.FC = () => {
     return true;
   };
 
-  const closeEditor = async () => {
-    if (await flush()) setView("list");
+  const closeEditor = async (): Promise<boolean> => {
+    if (!(await flush())) return false;
+    setView("list");
+    return true;
   };
 
-  const closeModal = () => {
-    void flush().then((ok) => {
-      if (!ok) message.warning("The last edit couldn't be saved");
-    });
-    setOpen(false);
-  };
-
-  const beginEdit = (n: Note | null) => {
+  const beginEdit = async (n: Note | null) => {
+    if (view === "edit" && !(await flush())) return; // switching notes saves the one you were on
     const content = n?.content ?? "";
     idRef.current = n?.id ?? null;
     textRef.current = content;
@@ -240,175 +237,172 @@ const Notepad: React.FC = () => {
     }
   };
 
-  const openModal = () => {
-    const today = dayjs();
-    setSelectedDate(today);
-    setWindowEnd(today);
-    setNotes([]);
-    setQuery("");
-    idRef.current = null;
-    textRef.current = "";
-    savedRef.current = "";
-    setText("");
-    setView("list");
-    setOpen(true);
-  };
+  // Leaving the page (or closing the tab) with unsaved text: save on the way out / warn.
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  const saveStateRef = useRef(saveState);
+  saveStateRef.current = saveState;
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (saveStateRef.current === "dirty" || saveStateRef.current === "error") e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      void flushRef.current();
+    };
+  }, []);
 
   const statusText = saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : saveState === "error" ? "Not saved" : "";
 
-  return (
-    <>
-      <Button className="admin-bar__btn admin-bar__btn--notepad" icon={<FileTextOutlined />} onClick={openModal}>
-        Notepad
-      </Button>
-      <Modal
-        open={open}
-        onCancel={closeModal}
-        footer={null}
-        title={null}
-        closable={view === "list"}
-        width={460}
-        centered
-        destroyOnClose
-        className="notepad-modal"
-      >
-        <div className="notepad">
-          {view === "list" && (
-            <>
-              <h2 className="notepad__title">Notes</h2>
-              <Input
-                allowClear
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                prefix={<SearchOutlined />}
-                placeholder="Search"
-                className="notepad__search"
-                aria-label="Search notes"
-              />
-              <div className="notepad__strip" role="tablist" aria-label="Pick a day">
-                <Button
-                  type="text"
-                  className="notepad__arrow"
-                  icon={<LeftOutlined />}
-                  onClick={() => goToDate(selectedDate.subtract(1, "day"), "left")}
-                  aria-label="Previous day"
-                />
-                {strip.map((d) => {
-                  const active = d.isSame(selectedDate, "day");
-                  return (
-                    <button
-                      key={d.format("YYYY-MM-DD")}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      className={`notepad__day${active ? " is-active" : ""}`}
-                      onClick={() => goToDate(d, "middle")}
-                    >
-                      <span className="notepad__day-name">{d.format("ddd")}</span>
-                      <span className="notepad__day-num">{d.format("D")}</span>
-                    </button>
-                  );
-                })}
-                <Button
-                  type="text"
-                  className="notepad__arrow"
-                  icon={<RightOutlined />}
-                  disabled={isToday}
-                  onClick={() => goToDate(selectedDate.add(1, "day"), "right")}
-                  aria-label="Next day"
-                />
-                <DatePicker
-                  value={selectedDate}
-                  allowClear={false}
-                  disabledDate={(d) => d.isAfter(dayjs(), "day")}
-                  onChange={(d) => d && goToDate(d, "middle")}
-                  suffixIcon={<CalendarOutlined />}
-                  placeholder=""
-                  inputReadOnly
-                  className="notepad__picker"
-                  aria-label="Pick a date"
-                />
-              </div>
-              <div className="notepad__section">{dayLabel(selectedDate)}</div>
-              <div className="notepad__body">
-                {loading ? (
-                  <div className="notepad__loading">
-                    <Spin size="small" />
-                  </div>
-                ) : visibleNotes.length === 0 ? (
-                  <p className="notepad__empty">{query.trim() ? "No Results" : "No notes for this day."}</p>
-                ) : (
-                  <div className="notepad__list">
-                    {visibleNotes.map((n) => {
-                      const { title, preview } = splitNote(n.content);
-                      return (
-                        <button key={n.id} type="button" className="notepad__row" onClick={() => beginEdit(n)}>
-                          <span className="notepad__row-title">{title}</span>
-                          <span className="notepad__row-sub">
-                            <span className="notepad__row-time">{dayjs(n.created_at).format("hh:mm A")}</span>
-                            <span className="notepad__row-preview">{preview || "No additional text"}</span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-              <div className="notepad__footer">
-                <span className="notepad__count">
-                  {notes.length} {notes.length === 1 ? "Note" : "Notes"}
-                </span>
-                <Button
-                  type="text"
-                  className="notepad__compose"
-                  icon={<EditOutlined />}
-                  onClick={() => beginEdit(null)}
-                  aria-label="New note"
-                />
-              </div>
-            </>
-          )}
+  const editing = view === "edit";
 
-          {view === "edit" && (
-            <>
-              <div className="notepad__nav">
-                <Button type="text" className="notepad__back" icon={<LeftOutlined />} onClick={() => void closeEditor()}>
-                  Notes
-                </Button>
-                <span className={`notepad__status is-${saveState}`} aria-live="polite">
-                  {statusText}
-                </span>
-                <span className="notepad__nav-actions">
-                  <Popconfirm
-                    title="Delete this note?"
-                    onConfirm={() => void removeNote()}
-                    okText="Delete"
-                    okButtonProps={{ danger: true }}
-                    getPopupContainer={() => document.body}
+  return (
+    <div className={`notepad-page${editing ? " is-editing" : ""}`}>
+      <aside className="notepad__side">
+        <h2 className="notepad__title">Notes</h2>
+        <Input
+          allowClear
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          prefix={<SearchOutlined />}
+          placeholder="Search"
+          className="notepad__search"
+          aria-label="Search notes"
+        />
+        <div className="notepad__strip" role="tablist" aria-label="Pick a day">
+          <Button
+            type="text"
+            className="notepad__arrow"
+            icon={<LeftOutlined />}
+            onClick={() => void goToDate(selectedDate.subtract(1, "day"), "left")}
+            aria-label="Previous day"
+          />
+          {strip.map((d) => {
+            const active = d.isSame(selectedDate, "day");
+            return (
+              <button
+                key={d.format("YYYY-MM-DD")}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`notepad__day${active ? " is-active" : ""}`}
+                onClick={() => void goToDate(d, "middle")}
+              >
+                <span className="notepad__day-name">{d.format("ddd")}</span>
+                <span className="notepad__day-num">{d.format("D")}</span>
+              </button>
+            );
+          })}
+          <Button
+            type="text"
+            className="notepad__arrow"
+            icon={<RightOutlined />}
+            disabled={isToday}
+            onClick={() => void goToDate(selectedDate.add(1, "day"), "right")}
+            aria-label="Next day"
+          />
+          <DatePicker
+            value={selectedDate}
+            allowClear={false}
+            disabledDate={(d) => d.isAfter(dayjs(), "day")}
+            onChange={(d) => d && void goToDate(d, "middle")}
+            suffixIcon={<CalendarOutlined />}
+            placeholder=""
+            inputReadOnly
+            className="notepad__picker"
+            aria-label="Pick a date"
+          />
+        </div>
+        <div className="notepad__section">{dayLabel(selectedDate)}</div>
+        <div className="notepad__body">
+          {loading ? (
+            <div className="notepad__loading">
+              <Spin size="small" />
+            </div>
+          ) : visibleNotes.length === 0 ? (
+            <p className="notepad__empty">{query.trim() ? "No Results" : "No notes for this day."}</p>
+          ) : (
+            <div className="notepad__list">
+              {visibleNotes.map((n) => {
+                const { title, preview } = splitNote(n.content);
+                return (
+                  <button
+                    key={n.id}
+                    type="button"
+                    className={`notepad__row${editing && idRef.current === n.id ? " is-open" : ""}`}
+                    onClick={() => void beginEdit(n)}
                   >
-                    <Button type="text" danger icon={<DeleteOutlined />} aria-label="Delete note" />
-                  </Popconfirm>
-                  <Button type="text" className="notepad__done" onClick={() => void closeEditor()}>
-                    Done
-                  </Button>
-                </span>
-              </div>
-              <div className="notepad__stamp">{stamp || dayLabel(selectedDate)}</div>
-              <Input.TextArea
-                ref={editorRef}
-                value={text}
-                onChange={(e) => onType(e.target.value)}
-                placeholder="Start typing…"
-                variant="borderless"
-                className="notepad__editor"
-                autoSize={{ minRows: 10, maxRows: 18 }}
-                aria-label="Note text"
-              />
-            </>
+                    <span className="notepad__row-title">{title}</span>
+                    <span className="notepad__row-sub">
+                      <span className="notepad__row-time">{dayjs(n.created_at).format("hh:mm A")}</span>
+                      <span className="notepad__row-preview">{preview || "No additional text"}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
-      </Modal>
-    </>
+        <div className="notepad__footer">
+          <span className="notepad__count">
+            {notes.length} {notes.length === 1 ? "Note" : "Notes"}
+          </span>
+          <Button
+            type="text"
+            className="notepad__compose"
+            icon={<EditOutlined />}
+            onClick={() => void beginEdit(null)}
+            aria-label="New note"
+          />
+        </div>
+      </aside>
+
+      <section className="notepad__pane">
+        {editing ? (
+          <>
+            <div className="notepad__nav">
+              <Button type="text" className="notepad__back" icon={<LeftOutlined />} onClick={() => void closeEditor()}>
+                Notes
+              </Button>
+              <span className={`notepad__status is-${saveState}`} aria-live="polite">
+                {statusText}
+              </span>
+              <span className="notepad__nav-actions">
+                <Popconfirm
+                  title="Delete this note?"
+                  onConfirm={() => void removeNote()}
+                  okText="Delete"
+                  okButtonProps={{ danger: true }}
+                  getPopupContainer={() => document.body}
+                >
+                  <Button type="text" danger icon={<DeleteOutlined />} aria-label="Delete note" />
+                </Popconfirm>
+                <Button type="text" className="notepad__done" onClick={() => void closeEditor()}>
+                  Done
+                </Button>
+              </span>
+            </div>
+            <div className="notepad__stamp">{stamp || dayLabel(selectedDate)}</div>
+            <Input.TextArea
+              ref={editorRef}
+              value={text}
+              onChange={(e) => onType(e.target.value)}
+              placeholder="Start typing…"
+              variant="borderless"
+              className="notepad__editor"
+              aria-label="Note text"
+            />
+          </>
+        ) : (
+          <div className="notepad__placeholder">
+            <EditOutlined />
+            <p>Select a note, or tap the pencil to write a new one.</p>
+            <p className="notepad__placeholder-hint">Notes save when you leave them.</p>
+          </div>
+        )}
+      </section>
+    </div>
   );
 };
 

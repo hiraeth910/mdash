@@ -4,10 +4,10 @@ import dayjs from "dayjs";
 import { apiClient } from "./utils/api";
 import { useUserStore } from "./store/store";
 import { getTabUserName, saveUserName } from "./utils/session";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import CalculatorButton from "./Calculator";
 import LiveClock from "./LiveClock";
-import Notepad from "./Notepad";
+import { FileTextOutlined } from "@ant-design/icons";
 
 // Shown at the top of every page: who is logged in, and a Recalculate button for all of that
 // account's groups (the platform admin's covers every admin's groups, a user's only their own).
@@ -17,6 +17,7 @@ const AdminBar: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(dayjs());
   const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
   const isSuper = userRole === "superadmin";
   const isUser = userRole === "user";
 
@@ -73,7 +74,9 @@ const AdminBar: React.FC = () => {
               ChatGPT pastes
             </Link>
           )}
-          <Notepad />
+          <Button className="admin-bar__btn admin-bar__btn--notepad" icon={<FileTextOutlined />} onClick={() => navigate("/notepad")}>
+            Notepad
+          </Button>
           <CalculatorButton className="admin-bar__btn admin-bar__btn--calc" />
         <Button
           className="admin-bar__btn admin-bar__btn--recalc"
