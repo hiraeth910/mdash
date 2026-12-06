@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Input, Button, message, Spin, Select, DatePicker, Dropdown } from "antd";
+import { Input, Button, message, Spin, Select, Card, Modal, DatePicker, Dropdown } from "antd";
 import type { MenuProps } from "antd";
 import { apiClient } from "./utils/api";
 import { getGames } from "./utils/gamesCache";
@@ -25,6 +25,15 @@ interface NumberEntry {
   type: string;
   amount: number;
   typeid?: number;
+}
+interface GameMessage {
+  id: number;
+  created_at: string;
+  message: string;
+  gameid: number;
+  groupid: number;
+  userid: number;
+  gamedate: string;
 }
 
 // Practice data for the admin test page, which never calls the server.
@@ -82,6 +91,9 @@ const InsertHistory: React.FC<{ dummy?: boolean }> = ({ dummy = false }) => {
   const [groupedData, setGroupedData] = useState<{ [key: number]: NumberEntry[] }>({ 1: [], 2: [], 3: [] });
   const [types, setTypes] = useState<{ typeid: number; typename: string }[]>([]);
   const [loading, setLoading] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const [messages, setMessages] = useState<GameMessage[]>([]);
   const [selectedTyp, setSelectedTyp] = useState<string>(typ || "Open");
   const [games, setGames] = useState<IGame[]>([]);
   const [selectedGame, setSelectedGame] = useState<IGame | null>(null);
@@ -98,6 +110,7 @@ const InsertHistory: React.FC<{ dummy?: boolean }> = ({ dummy = false }) => {
   const [dropActive, setDropActive] = useState(false); // an image file is being dragged over the box
   const [panaAmount, setPanaAmount] = useState("10"); // shared amount used by the SP/DP/TP quick-insert buttons
   const [cutPercent, setCutPercent] = useState(""); // practice-only: % taken off every parsed amount
+  const [practiceMessages, setPracticeMessages] = useState<GameMessage[]>([]);
   const groupRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   // Between midnight and 9 AM, entering numbers is locked unless the selected date is explicitly
@@ -203,6 +216,34 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
       message.error("Failed to fetch types");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const getHistory = async () => {
+    if (dummy) {
+      setMessages(practiceMessages);
+      setIsOpen(true);
+      return;
+    }
+    setHistoryLoading(true);
+    try {
+      const payload = {
+        gameid: selectedGame?.gameid,
+        userid: userId,
+        groupid: selectedGroup?.id,
+        date: selectedDate,
+      };
+      const response = await apiClient.post("/get/messages", payload);
+      if (response.data) {
+        const sortedMessages = response.data.sort((a: GameMessage, b: GameMessage) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+        setMessages(sortedMessages);
+        setIsOpen(true);
+      }
+    } catch (error) {
+      console.error("Error fetching history:", error);
+      message.error("Failed to fetch history");
+    } finally {
+      setHistoryLoading(false);
     }
   };
 
@@ -766,7 +807,11 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
     };
 
     if (dummy) {
-      // practice mode: nothing is saved
+      // practice mode: keep the entry on this page only
+      setPracticeMessages((prev) => [
+        ...prev,
+        { id: Date.now(), created_at: new Date().toISOString(), message: inputValue, gameid: selectedGame.gameid, groupid: selectedGroup.id, userid: 0, gamedate: selectedDate },
+      ]);
       message.success(`Practice only: ${payload.data.length} entries checked, nothing was saved.`);
       setGroupedData({ 1: [], 2: [], 3: [] });
       setInputValue("");
@@ -858,6 +903,25 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
         </div>
       )}
 
+      <Modal title={<span className="modal-title">Insert History</span>} open={isOpen} onCancel={() => setIsOpen(false)} footer={null} centered width={600}>
+        <div className="modal-body-content h-96 overflow-y-auto flex flex-col gap-2 p-2" onCopy={(e) => e.preventDefault()} onCut={(e) => e.preventDefault()} onContextMenu={(e) => e.preventDefault()}>
+          {messages.map((msg) => (
+            <Card key={msg.id} className="history-message-card">
+              <Card.Meta
+                title={
+                  <div className="whitespace-pre">
+                            {msg.message.replace(/\r\n/g, '\n').split('\n').map((line, index) => (
+  <div key={index}>{line}</div>
+))}
+                  </div>
+                }
+                description={dayjs(msg.created_at).format("hh:mm A")}
+              />
+            </Card>
+          ))}
+        </div>
+      </Modal>
+
       {!dummy && (
       <div className="history-toolbar">
         <div className="history-toolbar__date">
@@ -919,6 +983,15 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
             </Select>
           </div>
 
+          <Button
+            type="primary"
+            className="btn-responsive"
+            onClick={getHistory}
+            loading={historyLoading}
+            disabled={!selectedGroup || !selectedGame}
+          >
+            Fetch History
+          </Button>
           <CalculatorButton className="btn-ghost btn-responsive" />
         </div>
       </div>
