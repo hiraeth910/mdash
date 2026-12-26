@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Button, Select, Spin, Table, message } from "antd";
+import { Button, Progress, Select, Spin, Table, message } from "antd";
 import { LoadingOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { apiClient } from "./utils/api";
@@ -99,6 +99,7 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
   const [loading, setLoading] = useState(false);
   // Progress of the number-by-number check, which runs after the totals are already on screen.
   const [checked, setChecked] = useState(0);
+  const [requests, setRequests] = useState({ done: 0, total: 0 }); // drives the progress bar
   const [failed, setFailed] = useState(false);
   const latestLoad = useRef(0);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -135,6 +136,7 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
     setReady(false);
     setFailed(false);
     setChecked(0);
+    setRequests({ done: 0, total: 0 });
     setSections([]);
     (async () => {
       // At most six requests in flight; queued ones are dropped once this load is out of date.
@@ -154,12 +156,16 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
           ...compareGames(compared),
         });
 
+        // One request per group now; the number requests are added once the games are known.
+        setRequests({ done: 0, total: repeated.reduce((n, list) => n + list.length, 0) });
+
         // Step 1: the game totals (quick), each group name shown as soon as it arrives.
         const totals = await Promise.all(
           repeated.map(async (list, index) => {
             const compared: CompareGroup[] = await Promise.all(
               list.map(async (g) => {
                 const res = await limit(() => apiClient.post<PaymentData[]>("/group-payments-by-date", { gamedate: date, groupid: g.group_id, gameid: 0 }));
+                if (!stale()) setRequests((p) => ({ ...p, done: p.done + 1 }));
                 const adminName = adminNameOf(g.admin_id ?? -1);
                 const assignedUsers = plainUsers.filter((u) => (u.group_ids || []).map(Number).includes(g.group_id)).sort((a, b) => a.user_name.localeCompare(b.user_name));
                 const assigned = assignedUsers.map((u) => u.user_name);
@@ -180,6 +186,9 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
           })
         );
         publish();
+
+        const numberRequests = totals.flat().reduce((n, group) => n + new Set(group.games.map((r) => r.key.replace(/ \((open|close)\)$/, ""))).size, 0);
+        if (!stale()) setRequests((p) => ({ ...p, total: p.total + numberRequests }));
 
         // Step 2: the accumulated numbers, one group name at a time from the top. Totals can tally
         // while individual numbers don't, so every game still has to be checked.
@@ -202,6 +211,7 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
                       })
                     )
                   ).data;
+                  if (!stale()) setRequests((p) => ({ ...p, done: p.done + 1 }));
                   (["open", "close"] as const).forEach((side) => {
                     numbers[`${base} (${side})`] = items
                       .filter((it) => SIDE_TYPES[side].includes(Number(it.itypeid)))
@@ -278,6 +288,13 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
     message.success(`Settled ${n.number}: ${items.length} bet${items.length > 1 ? "s" : ""} added`);
     setRefreshTick((t) => t + 1);
   };
+
+  const groupCount = repeated.reduce((n, list) => n + list.length, 0);
+  // First 10% for the totals, the other 90% for the number requests that follow.
+  const percent =
+    requests.total <= groupCount
+      ? Math.floor((requests.done / Math.max(groupCount, 1)) * 10)
+      : 10 + Math.floor(((requests.done - groupCount) / (requests.total - groupCount)) * 90);
 
   const isChecked = (name: string) => sections.some((x) => x.name === name && x.checked);
   const allChecked = !loading && !failed;
@@ -381,6 +398,17 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
         )}
       </div>
 
+      {loading && admin1 !== null && admin2 !== null && (
+        <div className="compare-progress">
+          {/* Totals are one request per group, numbers one per group and game, so the bar is split
+              to never jump backwards when the second set becomes known. */}
+          <Progress percent={percent} status="active" />
+          <span className="compare-note">
+            {sections.length < repeated.length || checked === 0 ? "Loading…" : `Checked ${checked} of ${repeated.length} group names`}
+          </span>
+        </div>
+      )}
+
       {admin1 === null || admin2 === null ? (
         <p className="compare-note">Pick two admins to compare.</p>
       ) : !ready || (loading && sections.length === 0) ? (
@@ -394,12 +422,6 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
           <p className="compare-summary">
             {repeated.length} group name{repeated.length > 1 ? "s" : ""} shared ·{" "}
             {totalDiffs > 0 ? `${totalDiffs} row${totalDiffs > 1 ? "s" : ""} differ` : allChecked ? "everything tallies" : "no differences found so far"}
-            {loading && (
-              <>
-                {" "}
-                · <Spin size="small" /> checking numbers, {checked} of {repeated.length} done
-              </>
-            )}
             {failed && " · check incomplete, pick the date or admins again"}
           </p>
           {sections.map((s) => (
