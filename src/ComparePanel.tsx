@@ -98,7 +98,6 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);
   // Progress of the number-by-number check, which runs after the totals are already on screen.
-  const [checked, setChecked] = useState(0);
   const [requests, setRequests] = useState({ done: 0, total: 0 }); // drives the progress bar
   const [failed, setFailed] = useState(false);
   const latestLoad = useRef(0);
@@ -135,7 +134,6 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
     setLoading(true);
     setReady(false);
     setFailed(false);
-    setChecked(0);
     setRequests({ done: 0, total: 0 });
     setSections([]);
     (async () => {
@@ -224,7 +222,6 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
           );
           slots[index] = toSection(repeated[index], compared, true);
           publish();
-          if (!stale()) setChecked(index + 1);
         }
       } catch {
         if (!stale()) {
@@ -400,12 +397,8 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
 
       {loading && admin1 !== null && admin2 !== null && (
         <div className="compare-progress">
-          {/* Totals are one request per group, numbers one per group and game, so the bar is split
-              to never jump backwards when the second set becomes known. */}
-          <Progress percent={percent} status="active" />
-          <span className="compare-note">
-            {sections.length < repeated.length || checked === 0 ? "Loading…" : `Checked ${checked} of ${repeated.length} group names`}
-          </span>
+          <Progress percent={percent} status="active" showInfo={false} />
+          <span className="compare-note">{percent}% loaded</span>
         </div>
       )}
 

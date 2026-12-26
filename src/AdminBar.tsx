@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Button, DatePicker, Modal, message } from "antd";
+import { Button, DatePicker, Modal, Progress, message } from "antd";
 import dayjs from "dayjs";
 import { apiClient } from "./utils/api";
 import { useUserStore } from "./store/store";
@@ -18,6 +18,7 @@ const AdminBar: React.FC = () => {
   const [date, setDate] = useState(dayjs());
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
+  const [percent, setPercent] = useState(0);
   const isSuper = userRole === "superadmin";
   const isUser = userRole === "user";
 
@@ -36,11 +37,22 @@ const AdminBar: React.FC = () => {
       .catch(() => undefined);
   }, [name, userId, isUser]);
 
+  // The server answers only once, when it has finished, so this is an estimate: it climbs towards
+  // 95% while waiting and jumps to 100% on success.
+  useEffect(() => {
+    if (!busy) return;
+    const timer = window.setInterval(() => setPercent((p) => (p >= 100 ? p : p + Math.max(0, (95 - p) * 0.15))), 200);
+    return () => window.clearInterval(timer);
+  }, [busy]);
+
   const recalculate = async () => {
+    setPercent(0);
     setBusy(true);
     try {
       const res = await apiClient.post("/recalculate", { groupid: -1, date: date.format("YYYY-MM-DD") });
       if (res.status === 200) {
+        setPercent(100);
+        await new Promise((resolve) => setTimeout(resolve, 500)); // let 100% be seen
         message.success("Recalculation complete");
         setOpen(false);
         // pages showing recalculated figures refresh themselves
@@ -109,6 +121,12 @@ const AdminBar: React.FC = () => {
             onChange={(d) => d && setDate(d)}
             disabledDate={(d) => d.isBefore(dayjs().subtract(30, "day"), "day") || d.isAfter(dayjs(), "day")}
           />
+          {busy && (
+            <>
+              <Progress percent={Math.floor(percent)} status="active" showInfo={false} />
+              <span>{Math.floor(percent)}% recalculated</span>
+            </>
+          )}
         </div>
       </Modal>
     </>

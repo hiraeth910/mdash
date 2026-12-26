@@ -1546,8 +1546,3 @@ body.drag-selecting,
   color: var(--color-text-muted);
   font-weight: 600;
 }
-
-/* Compare loading bar: keep the percentage readable on the dark card */
-.compare-progress .ant-progress-text {
-  color: var(--color-text) !important;
-}
