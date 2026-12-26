@@ -40,6 +40,7 @@ interface Props {
 }
 
 interface NameSection {
+  checked: boolean; // numbers compared too, not just totals
   name: string;
   admins: string[];
   total: number;
@@ -67,6 +68,24 @@ type TableRow = {
   differs: Record<CompareColumn, boolean>;
 };
 
+// Runs at most `max` tasks at a time; tasks still queued when `cancelled` turns true never start.
+const limiter = (max: number, cancelled: () => boolean) => {
+  let active = 0;
+  const queue: (() => void)[] = [];
+  return async <T,>(task: () => Promise<T>): Promise<T> => {
+    if (active >= max) await new Promise<void>((resolve) => queue.push(resolve));
+    else active++;
+    try {
+      if (cancelled()) throw new Error("cancelled");
+      return await task();
+    } finally {
+      const next = queue.shift();
+      if (next) next();
+      else active--;
+    }
+  };
+};
+
 const HEADINGS: Record<CompareColumn, string> = { bet: "Bet amount", win: "Win amount" };
 
 // One admin-vs-admin comparison: pick the two admins and every group name both of them have is
@@ -78,6 +97,9 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
   const [sections, setSections] = useState<NameSection[]>([]);
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);
+  // Progress of the number-by-number check, which runs after the totals are already on screen.
+  const [checked, setChecked] = useState(0);
+  const [failed, setFailed] = useState(false);
   const latestLoad = useRef(0);
   const [refreshTick, setRefreshTick] = useState(0);
   const [numbersKey, setNumbersKey] = useState<{ section: string; key: string } | null>(null);
@@ -108,60 +130,99 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
       return;
     }
     const loadId = ++latestLoad.current;
+    const stale = () => loadId !== latestLoad.current;
     setLoading(true);
     setReady(false);
+    setFailed(false);
+    setChecked(0);
+    setSections([]);
     (async () => {
+      // At most six requests in flight; queued ones are dropped once this load is out of date.
+      const limit = limiter(6, stale);
       try {
         const adminNameOf = (id: number) => adminOptions.find((a) => a.id === id)?.name || `Admin #${id}`;
-        const built = await Promise.all(
-          repeated.map(async (list): Promise<NameSection> => {
+        const slots: (NameSection | null)[] = repeated.map(() => null);
+        const publish = () => {
+          if (stale()) return;
+          setSections(slots.filter((x): x is NameSection => x !== null));
+          setReady(true);
+        };
+        const toSection = (list: IGroupRow[], compared: CompareGroup[], done: boolean): NameSection => ({
+          name: list[0].group_name,
+          admins: compared.map((c) => c.adminName),
+          checked: done,
+          ...compareGames(compared),
+        });
+
+        // Step 1: the game totals (quick), each group name shown as soon as it arrives.
+        const totals = await Promise.all(
+          repeated.map(async (list, index) => {
             const compared: CompareGroup[] = await Promise.all(
               list.map(async (g) => {
-                const res = await apiClient.post<PaymentData[]>("/group-payments-by-date", { gamedate: date, groupid: g.group_id, gameid: 0 });
+                const res = await limit(() => apiClient.post<PaymentData[]>("/group-payments-by-date", { gamedate: date, groupid: g.group_id, gameid: 0 }));
                 const adminName = adminNameOf(g.admin_id ?? -1);
                 const assignedUsers = plainUsers.filter((u) => (u.group_ids || []).map(Number).includes(g.group_id)).sort((a, b) => a.user_name.localeCompare(b.user_name));
                 const assigned = assignedUsers.map((u) => u.user_name);
-                const games = sideRows(res.data);
-                const numbers: Record<string, NumberAmount[]> = {};
-                const bases = [...new Set(games.map((r) => r.key.replace(/ \((open|close)\)$/, "")))];
-                await Promise.all(
-                  bases.map(async (base) => {
-                    const gameid = gamesMap.gameIds.get(base);
-                    if (gameid === undefined) throw new Error(`Game not found: ${base}`);
-                    const items = (
-                      await apiClient.post<{ itypeid: number; itypename: string; inumber: string | number; total_amount: number }[]>("/summed-history-by-uid", {
-                        userid: 0,
-                        date,
-                        game: gameid,
-                        groupid: [g.group_id],
-                      })
-                    ).data;
-                    (["open", "close"] as const).forEach((side) => {
-                      numbers[`${base} (${side})`] = items
-                        .filter((it) => SIDE_TYPES[side].includes(Number(it.itypeid)))
-                        .map((it) => ({ typeId: Number(it.itypeid), type: it.itypename, number: String(it.inumber), amount: Number(it.total_amount || 0) }));
-                    });
-                  })
-                );
                 return {
                   groupId: g.group_id,
                   adminName,
                   userName: assigned.join(", ") || `No user (${adminName})`,
                   groupName: g.group_name,
                   userId: assignedUsers[0]?.user_id ?? null,
-                  games,
-                  numbers,
+                  games: sideRows(res.data),
+                  numbers: {},
                 };
               })
             );
-            return { name: list[0].group_name, admins: compared.map((c) => c.adminName), ...compareGames(compared) };
+            slots[index] = toSection(list, compared, false);
+            publish();
+            return compared;
           })
         );
-        if (loadId === latestLoad.current) setSections(built);
+        publish();
+
+        // Step 2: the accumulated numbers, one group name at a time from the top. Totals can tally
+        // while individual numbers don't, so every game still has to be checked.
+        for (let index = 0; index < repeated.length && !stale(); index++) {
+          const compared = await Promise.all(
+            totals[index].map(async (group): Promise<CompareGroup> => {
+              const numbers: Record<string, NumberAmount[]> = {};
+              const bases = [...new Set(group.games.map((r) => r.key.replace(/ \((open|close)\)$/, "")))];
+              await Promise.all(
+                bases.map(async (base) => {
+                  const gameid = gamesMap.gameIds.get(base);
+                  if (gameid === undefined) throw new Error(`Game not found: ${base}`);
+                  const items = (
+                    await limit(() =>
+                      apiClient.post<{ itypeid: number; itypename: string; inumber: string | number; total_amount: number }[]>("/summed-history-by-uid", {
+                        userid: 0,
+                        date,
+                        game: gameid,
+                        groupid: [group.groupId],
+                      })
+                    )
+                  ).data;
+                  (["open", "close"] as const).forEach((side) => {
+                    numbers[`${base} (${side})`] = items
+                      .filter((it) => SIDE_TYPES[side].includes(Number(it.itypeid)))
+                      .map((it) => ({ typeId: Number(it.itypeid), type: it.itypename, number: String(it.inumber), amount: Number(it.total_amount || 0) }));
+                  });
+                })
+              );
+              return { ...group, numbers };
+            })
+          );
+          slots[index] = toSection(repeated[index], compared, true);
+          publish();
+          if (!stale()) setChecked(index + 1);
+        }
       } catch {
-        if (loadId === latestLoad.current) message.error("Failed to load the groups' data");
+        if (!stale()) {
+          setFailed(true);
+          message.error("Failed to load the groups' data");
+        }
       } finally {
-        if (loadId === latestLoad.current) {
+        if (!stale()) {
           setLoading(false);
           setReady(true);
         }
@@ -218,6 +279,9 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
     setRefreshTick((t) => t + 1);
   };
 
+  const isChecked = (name: string) => sections.some((x) => x.name === name && x.checked);
+  const allChecked = !loading && !failed;
+
   const columns = [
     { title: "Game", dataIndex: "game", key: "game" },
     { title: "User", dataIndex: "user", key: "user" },
@@ -248,7 +312,7 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
                     {r.numbers.length} number{r.numbers.length > 1 ? "s" : ""} differ
                   </span>
                 )}
-                <Button size="small" onClick={() => setNumbersKey({ section: r.section, key: r.mismatchKey })}>
+                <Button size="small" loading={loading && !isChecked(r.section)} disabled={!isChecked(r.section)} onClick={() => setNumbersKey({ section: r.section, key: r.mismatchKey })}>
                   View numbers
                 </Button>
               </>
@@ -310,7 +374,7 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
         <Select {...searchProps} placeholder="First admin" value={admin1 ?? undefined} onChange={setAdmin1} getPopupContainer={() => document.body} style={{ minWidth: 180 }} options={otherOptions(admin2).map((a) => ({ value: a.id, label: a.name }))} />
         <span className="compare-panel__vs">vs</span>
         <Select {...searchProps} placeholder="Second admin" value={admin2 ?? undefined} onChange={setAdmin2} getPopupContainer={() => document.body} style={{ minWidth: 180 }} options={otherOptions(admin1).map((a) => ({ value: a.id, label: a.name }))} />
-        {!loading && ready && (
+        {allChecked && ready && (
           <Button onClick={copyImage} disabled={totalDiffs === 0}>
             Copy image
           </Button>
@@ -319,7 +383,7 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
 
       {admin1 === null || admin2 === null ? (
         <p className="compare-note">Pick two admins to compare.</p>
-      ) : loading || !ready ? (
+      ) : !ready || (loading && sections.length === 0) ? (
         <div style={{ textAlign: "center", padding: 24 }}>
           <Spin indicator={<LoadingOutlined style={{ fontSize: 32 }} spin />} />
         </div>
@@ -329,7 +393,14 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
         <>
           <p className="compare-summary">
             {repeated.length} group name{repeated.length > 1 ? "s" : ""} shared ·{" "}
-            {totalDiffs === 0 ? "everything tallies" : `${totalDiffs} row${totalDiffs > 1 ? "s" : ""} differ`}
+            {totalDiffs > 0 ? `${totalDiffs} row${totalDiffs > 1 ? "s" : ""} differ` : allChecked ? "everything tallies" : "no differences found so far"}
+            {loading && (
+              <>
+                {" "}
+                · <Spin size="small" /> checking numbers, {checked} of {repeated.length} done
+              </>
+            )}
+            {failed && " · check incomplete, pick the date or admins again"}
           </p>
           {sections.map((s) => (
             <div key={s.name} className="compare-panel__section">
@@ -338,7 +409,15 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
                 <span className="compare-admins">{s.admins.join(" · ")}</span>
               </h3>
               {s.mismatches.length === 0 ? (
-                <p className="compare-ok">{s.total === 0 ? "No bets in these groups on this date." : `All ${s.gameCount} game${s.gameCount > 1 ? "s" : ""} match.`}</p>
+                <p className={s.checked ? "compare-ok" : "compare-note"}>
+                  {!s.checked
+                    ? failed
+                      ? "Numbers not checked."
+                      : "Totals match so far, checking numbers…"
+                    : s.total === 0
+                      ? "No bets in these groups on this date."
+                      : `All ${s.gameCount} game${s.gameCount > 1 ? "s" : ""} match.`}
+                </p>
               ) : (
                 <>
                   <p className="compare-note">
@@ -363,7 +442,7 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
       {numbersKey && (
         <NumbersDiffModal
           onClose={() => setNumbersKey(null)}
-          onSettle={numbersFor ? (n) => settleNumber(numbersFor, n) : undefined}
+          onSettle={numbersFor && isChecked(numbersKey.section) ? (n) => settleNumber(numbersFor, n) : undefined}
           title={`${numbersFor?.game ?? ""} — numbers that differ · ${dayjs(date).format("DD-MM-YYYY")}`}
           groupName={numbersKey.section}
           members={numbersFor?.members ?? []}
