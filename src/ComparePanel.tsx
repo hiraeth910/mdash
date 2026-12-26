@@ -305,7 +305,7 @@ const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers,
                 {c === "bet" ? "Bet" : "Win"} <strong className={r.diff[c] ? "compare-gap" : undefined}>{fmt(r.diff[c])}</strong>
               </span>
             ))}
-            {(r.diff.bet > 0 || r.diff.win > 0) && (
+            {(r.diff.bet > 0 || r.diff.win > 0 || r.numbers.length > 0) && (
               <>
                 {r.numbers.length > 0 && (
                   <span className="compare-gap">
