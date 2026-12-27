@@ -1546,3 +1546,20 @@ body.drag-selecting,
   color: var(--color-text-muted);
   font-weight: 600;
 }
+
+/* Day page: keep the side-by-side tables off the screen edges */
+.day-split,
+.week-split {
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+.day-split .day-admin-grid {
+  padding-left: 0;
+  padding-right: 0;
+}
+.day-picked__head {
+  flex-wrap: wrap;
+}
+.day-picked {
+  overflow-x: auto;
+}
