@@ -1,0 +1,16 @@
+.queued-page { padding: 16px; max-width: 960px; margin: 0 auto; color: var(--color-text); }
+.queued-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.queued-toolbar h2 { margin: 0; color: var(--color-heading); }
+.queued-game { color: var(--color-text-muted); }
+.queued-empty { text-align: center; color: var(--color-text-muted); }
+.queued-card { border: 1px solid var(--color-border); border-left: 4px solid var(--color-primary); border-radius: 12px; background: var(--color-surface); padding: 10px 12px; margin-bottom: 12px; }
+.queued-card--error { border-left-color: var(--color-danger); }
+.queued-card--done { opacity: 0.7; }
+.queued-card__head { display: flex; justify-content: space-between; margin-bottom: 8px; color: var(--color-text-muted); }
+.queued-card__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; }
+.queued-card__original { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: inherit; }
+.queued-card__entries { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; max-height: 160px; overflow: auto; }
+.queued-card__issue { color: var(--color-danger); font-size: 0.85rem; margin-top: 4px; }
+.queued-card__foot { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; }
+.queued-card__foot strong { margin-right: auto; }
+@media (max-width: 640px) { .queued-card__body { grid-template-columns: 1fr; } }

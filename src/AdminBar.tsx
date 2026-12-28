@@ -81,6 +81,11 @@ const AdminBar: React.FC = () => {
               Practice insert
             </Link>
           )}
+          {isUser && name === "rmquser" && (
+            <Link to="/queued" className="admin-bar__link">
+              Queued messages
+            </Link>
+          )}
           {isSuper && (
             <Link to="/image-paste-stats" className="admin-bar__link">
               ChatGPT pastes

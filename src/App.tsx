@@ -13,6 +13,7 @@ import GamesPage from "./games";
 import Compare from "./compare";
 import ImagePasteStats from "./ImagePasteStats";
 import AdminBar from "./AdminBar";
+import QueuedMessages from "./QueuedMessages";
 import Notepad from "./Notepad";
 import Users from "./users";
 import InsertHistory from "./InsertHistory";
@@ -196,6 +197,14 @@ const App: React.FC = () => {
           element={
             <ProtectedRoute allowedRoles={["admin", "superadmin"]}>
               <HistoryViewer />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/queued"
+          element={
+            <ProtectedRoute allowedRoles={["user"]}>
+              <QueuedMessages />
             </ProtectedRoute>
           }
         />
