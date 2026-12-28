@@ -87,7 +87,7 @@ const QueuedMessages: React.FC = () => {
     setHasMore(false);
     setLoading(true);
     load()
-      .catch(() => message.error("Failed to load queued messages"))
+      .catch((err) => message.error(err?.response?.data?.message || "Failed to load queued messages"))
       .finally(() => setLoading(false));
   }, [load]);
 
