@@ -43,7 +43,7 @@ const QueueInsert: React.FC = () => {
     const found = assignments.list.find((a) => a.source_group === item?.source_group);
     setTyp(found?.typ ?? "Open");
     setGameid(found?.gameid ?? null);
-    setGroupid(found?.groupid ?? assignments.groups[0]?.id ?? null);
+    setGroupid(found?.groupid ?? null);
   };
 
   // a changed day or filter closes the message that may no longer be listed
@@ -59,6 +59,7 @@ const QueueInsert: React.FC = () => {
   }, [parsed]);
 
   const done = !!selected && selected.status !== "pending";
+  const assigned = !!selected && !!assignments.target(selected.source_group);
   const total = parsed.entries.reduce((sum, e) => sum + e.amount, 0);
 
   const save = async () => {
@@ -136,12 +137,17 @@ const QueueInsert: React.FC = () => {
             <strong>{new Intl.NumberFormat("en-IN").format(total)}</strong>
             <small>{parsed.entries.length} entries</small>
           </div>
+          {selected && !done && !assigned && (
+            <div className="queued-card__issue">
+              {selected.source_group ? `"${selected.source_group}" has no game and group assigned, so this cannot be saved.` : "This message has no group name, so it cannot be saved."}
+            </div>
+          )}
           {parsed.issues.map((l, n) => (
             <div key={n} className="queued-card__issue">
               Line {l.line + 1}: {l.reason}
             </div>
           ))}
-          <Button type="primary" onClick={save} loading={saving} disabled={!selected || done || !parsed.clean || !gameid || !groupid}>
+          <Button type="primary" onClick={save} loading={saving} disabled={!selected || done || !assigned || !parsed.clean || !gameid || !groupid}>
             Save
           </Button>
         </div>

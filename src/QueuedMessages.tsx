@@ -133,7 +133,7 @@ const QueuedMessages: React.FC = () => {
                   {dayjs(item.received_at).format("hh:mm:ss A")}
                   {item.source_group && ` · ${item.source_group}`}
                   {item.sender && ` · ${item.sender}`}
-                  {target ? <strong> → {target}</strong> : !done && <Button type="link" size="small" onClick={() => setTab("groups")}>Assign group</Button>}
+                  {target ? <strong> → {target}</strong> : !done && item.source_group && <Button type="link" size="small" onClick={() => setTab("groups")}>Assign group</Button>}
                 </span>
                 {item.status === "inserted" ? (
                   <Tag color="green">Added · #{item.inserted_message_id}</Tag>

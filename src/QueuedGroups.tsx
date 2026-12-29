@@ -37,9 +37,9 @@ export function useAssignments() {
   const target = useCallback(
     (source: string | null) => {
       const found = source ? list.find((a) => a.source_group === source) : undefined;
-      if (source && !found?.gameid) return null;
-      const game = games.find((g) => g.gameid === (found?.gameid ?? 26));
-      const group = found ? groups.find((g) => g.id === found.groupid) : groups[0];
+      if (!found?.gameid) return null; // unassigned messages go nowhere
+      const game = games.find((g) => g.gameid === found.gameid);
+      const group = groups.find((g) => g.id === found.groupid);
       return game && group ? `${game.gamename.trim()} / ${group.groupname}` : null;
     },
     [list, games, groups]
