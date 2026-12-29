@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, DatePicker, Segmented, Select, Tag, message } from "antd";
+import { Button, DatePicker, Select, Tag, message } from "antd";
 import { PauseOutlined, CaretRightOutlined } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
 import InsertHistoryEditor, { type LineIssueKind } from "./InsertHistoryEditor";
@@ -51,6 +51,15 @@ const storeDraft = (key: string, draft: Draft) => {
 };
 
 // only ever adds after what is there, so edits and the cursor are left alone
+const LAST = "queue-last";
+const lastOpen = (): { source: string | null; gameid: number | null; typ: Typ | null } => {
+  try {
+    return { source: null, gameid: null, typ: null, ...JSON.parse(sessionStorage.getItem(LAST) || "{}") };
+  } catch {
+    return { source: null, gameid: null, typ: null };
+  }
+};
+
 const join = (a: string, b: string) => (a.trim() ? `${a}${a.endsWith("\n") ? "" : "\n"}${b}` : b);
 const clean = (text: string) =>
   text
@@ -63,7 +72,8 @@ const clean = (text: string) =>
 const QueueInsert: React.FC = () => {
   useDocumentTitle("Queue Insert");
   const assignments = useAssignments();
-  const [source, setSource] = useState<string | null>(null);
+  const [remembered] = useState(lastOpen);
+  const [source, setSource] = useState<string | null>(remembered.source);
   const [typ, setTyp] = useState<Typ>("Open");
   const [paused, setPaused] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -110,10 +120,17 @@ const QueueInsert: React.FC = () => {
 
   // start on the game and half the clock is in
   useEffect(() => {
+    if (games.current.length === 0) return; // not loaded yet
     const now = slotOf(games.current, new Date().toISOString());
-    setGameid(now?.gameid ?? null);
-    if (now) setTyp(now.typ);
-  }, [source, gamesKey]);
+    const kept = remembered.source === source && games.current.some((g) => g.gameid === remembered.gameid);
+    setGameid(kept ? remembered.gameid : now?.gameid ?? games.current[0].gameid);
+    if (kept && remembered.typ) setTyp(remembered.typ);
+    else if (now) setTyp(now.typ);
+  }, [source, gamesKey, remembered]);
+
+  useEffect(() => {
+    if (source && gameid) sessionStorage.setItem(LAST, JSON.stringify({ source, gameid, typ }));
+  }, [source, gameid, typ]);
 
   useEffect(() => {
     setState({ key, draft: key ? loadDraft(key) : EMPTY, waiting: 0 });
@@ -190,6 +207,19 @@ const QueueInsert: React.FC = () => {
 
   const lastSaved = server.key === `${date}|${source}` ? server.saved.find((c) => c.gameid === gameid && c.typ === typ) : undefined;
 
+  // why Update is greyed out
+  const blocked = !source
+    ? "Choose a WhatsApp group."
+    : !game || !group
+      ? "Choose a game. If none is listed, assign this group under Group assignments."
+      : draft.ids.length === 0
+        ? "No new messages in this box. Check the other Open/Close half or game."
+        : entries.length === 0
+          ? "No bets found in these messages."
+          : issues.length > 0
+            ? "Fix the marked lines first."
+            : null;
+
   const save = async () => {
     if (!key || !source || draft.ids.length === 0) return;
     const sent = draft;
@@ -224,9 +254,7 @@ const QueueInsert: React.FC = () => {
         <Select {...searchProps} showSearch optionFilterProp="label" placeholder="WhatsApp group" value={source} onChange={setSource} style={{ minWidth: 240 }}
           options={[...new Set(assignments.list.filter((a) => a.gameid !== null).map((a) => a.source_group))].map((name) => ({ value: name, label: name }))} />
         <DatePicker value={day} format="DD-MM-YYYY" allowClear={false} onChange={(d) => d && setDay(d)} disabledDate={(d) => d.isAfter(dayjs(businessDate()), "day")} />
-        {assigned.length > 1 && (
-          <Segmented<number> options={assigned.map((g) => ({ value: g.gameid, label: g.name.trim() }))} value={gameid ?? undefined} onChange={setGameid} />
-        )}
+        <Select<number> aria-label="Game" placeholder="Game" options={assigned.map((g) => ({ value: g.gameid, label: g.name.trim() }))} value={gameid} onChange={setGameid} disabled={assigned.length === 0} style={{ minWidth: 170 }} />
         <Select<Typ> aria-label="Open or Close" options={(["Open", "Close"] as Typ[]).map((t) => ({ value: t, label: `${t} · ${number.format(totals[t])}` }))} value={typ} onChange={setTyp} style={{ minWidth: 150 }} />
         <Button type={paused ? "primary" : "default"} icon={paused ? <CaretRightOutlined /> : <PauseOutlined />} onClick={() => setPaused((p) => !p)} disabled={!source}>
           {paused ? "Resume" : "Pause"}
@@ -251,9 +279,10 @@ const QueueInsert: React.FC = () => {
             <strong>{new Intl.NumberFormat("en-IN").format(total)}</strong>
             <small>{entries.length} entries</small>
           </div>
-          <Button type="primary" onClick={save} loading={saving} disabled={!game || !group || draft.ids.length === 0 || entries.length === 0 || issues.length > 0}>
+          <Button type="primary" onClick={save} loading={saving} disabled={blocked !== null}>
             Update
           </Button>
+          {blocked && <div className="queued-times">{blocked}</div>}
           {draft.ids.length > 0 && (
             <div className="queued-times">
               Update adds the bets shown here and marks the {draft.ids.length} message{draft.ids.length > 1 ? "s" : ""} in this box as saved, including any lines you took out.
