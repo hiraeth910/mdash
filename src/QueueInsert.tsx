@@ -25,8 +25,16 @@ const QueueInsert: React.FC = () => {
   const [gameid, setGameid] = useState<number | null>(null);
   const [groupid, setGroupid] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  // which stream of messages is shown, by their group assignment
+  const [gameFilter, setGameFilter] = useState<number | null>(null);
+  const [groupFilter, setGroupFilter] = useState<number | null>(null);
 
-  const visible = items.filter((i) => show === "All" || i.status === "pending");
+  const inStream = (i: Queued) => {
+    if (gameFilter === null && groupFilter === null) return true;
+    const to = assignments.list.find((a) => a.source_group === i.source_group);
+    return !!to && (gameFilter === null || to.gameid === gameFilter) && (groupFilter === null || to.groupid === groupFilter);
+  };
+  const visible = items.filter((i) => inStream(i) && (show === "All" || i.status === "pending"));
   const selected = items.find((i) => i.id === selectedId) ?? null;
 
   const open = (item: Queued | null) => {
@@ -38,7 +46,8 @@ const QueueInsert: React.FC = () => {
     setGroupid(found?.groupid ?? assignments.groups[0]?.id ?? null);
   };
 
-  useEffect(() => open(null), [date]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a changed day or filter closes the message that may no longer be listed
+  useEffect(() => open(null), [date, gameFilter, groupFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const parsed = useMemo(() => read(text, typ, types ?? []), [text, typ, types]);
   const issueMap = useMemo(() => {
@@ -72,7 +81,7 @@ const QueueInsert: React.FC = () => {
       message.success(`Saved · #${result.messageId}`);
       merge([{ ...selected, status: "inserted", edited_message: text, inserted_message_id: result.messageId ?? null }]);
       // the next one still waiting, oldest first
-      open([...items].reverse().find((i) => i.status === "pending" && i.id !== selected.id) ?? null);
+      open([...items].reverse().find((i) => inStream(i) && i.status === "pending" && i.id !== selected.id) ?? null);
     } catch {
       message.error("Saving failed. Check the message's status before trying again.");
     } finally {
@@ -85,11 +94,10 @@ const QueueInsert: React.FC = () => {
       <div className="queued-toolbar">
         <h2>Queue Insert</h2>
         <DatePicker value={date} format="DD-MM-YYYY" allowClear={false} onChange={(d) => d && setDate(d)} disabledDate={(d) => d.isAfter(dayjs(), "day")} />
-        <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Select game" value={gameid} onChange={setGameid} disabled={done} style={{ minWidth: 180 }}
+        <Select {...searchProps} showSearch allowClear optionFilterProp="label" placeholder="All games" value={gameFilter} onChange={(v) => setGameFilter(v ?? null)} style={{ minWidth: 180 }}
           options={assignments.games.map((g) => ({ value: g.gameid, label: g.gamename.trim() }))} />
-        <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Select group" value={groupid} onChange={setGroupid} disabled={done} style={{ minWidth: 180 }}
+        <Select {...searchProps} showSearch allowClear optionFilterProp="label" placeholder="All groups" value={groupFilter} onChange={(v) => setGroupFilter(v ?? null)} style={{ minWidth: 180 }}
           options={assignments.groups.map((g) => ({ value: g.id, label: g.groupname }))} />
-        <Select<Typ> value={typ} onChange={setTyp} disabled={done} style={{ width: 100 }} options={[{ value: "Open", label: "Open" }, { value: "Close", label: "Close" }]} />
       </div>
 
       <div className="queue-insert__grid">
@@ -112,6 +120,14 @@ const QueueInsert: React.FC = () => {
         </div>
 
         <div className="input-section">
+          <div className="queued-assign">
+            <span>Add to</span>
+        <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Game" value={gameid} onChange={setGameid} disabled={done} style={{ minWidth: 130 }}
+          options={assignments.games.map((g) => ({ value: g.gameid, label: g.gamename.trim() }))} />
+        <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Group" value={groupid} onChange={setGroupid} disabled={done} style={{ minWidth: 130 }}
+          options={assignments.groups.map((g) => ({ value: g.id, label: g.groupname }))} />
+        <Select<Typ> value={typ} onChange={setTyp} disabled={done} style={{ width: 100 }} options={[{ value: "Open", label: "Open" }, { value: "Close", label: "Close" }]} />
+          </div>
           <div className={`input-shell ${parsed.invalids.length > 0 ? "input-shell--error" : ""}`}>
             <InsertHistoryEditor value={text} onValueChange={(value) => setText(value)} issueMap={issueMap} onPasteImages={() => undefined} className="input-editor" disabled={!selected || done} />
           </div>
