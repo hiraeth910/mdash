@@ -217,7 +217,7 @@ const QueueInsert: React.FC = () => {
         {assigned.length > 1 && (
           <Segmented<number> options={assigned.map((g) => ({ value: g.gameid, label: g.name.trim() }))} value={gameid ?? undefined} onChange={setGameid} />
         )}
-        <Segmented<Typ> options={(["Open", "Close"] as Typ[]).map((t) => ({ value: t, label: `${t} · ${number.format(totals[t])}` }))} value={typ} onChange={setTyp} />
+        <Select<Typ> aria-label="Open or Close" options={(["Open", "Close"] as Typ[]).map((t) => ({ value: t, label: `${t} · ${number.format(totals[t])}` }))} value={typ} onChange={setTyp} style={{ minWidth: 150 }} />
         <Button type={paused ? "primary" : "default"} icon={paused ? <CaretRightOutlined /> : <PauseOutlined />} onClick={() => setPaused((p) => !p)} disabled={!source}>
           {paused ? "Resume" : "Pause"}
         </Button>
@@ -244,6 +244,11 @@ const QueueInsert: React.FC = () => {
           <Button type="primary" onClick={save} loading={saving} disabled={!game || !group || draft.ids.length === 0 || entries.length === 0 || issues.length > 0}>
             Save
           </Button>
+          {draft.ids.length > 0 && (
+            <div className="queued-times">
+              Save adds the bets shown here and removes the {draft.ids.length} message{draft.ids.length > 1 ? "s" : ""} in this box, including any lines you took out.
+            </div>
+          )}
           {issues.length > 0 && <div className="queued-card__issue">{issues.length} line{issues.length > 1 ? "s" : ""} to fix before saving:</div>}
           {issues.slice(0, 8).map((l, n) => (
             <div key={n} className="queued-card__issue">
