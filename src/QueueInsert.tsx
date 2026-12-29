@@ -17,6 +17,11 @@ interface Entry {
   at: string;
   text: string;
 }
+interface Saved {
+  gameid: number;
+  typ: Typ;
+  saved_at: string;
+}
 // What is in the box, and the messages it was built from.
 interface Draft {
   text: string;
@@ -64,7 +69,7 @@ const QueueInsert: React.FC = () => {
   const [types, setTypes] = useState<BetType[]>([]);
   const [day, setDay] = useState<Dayjs>(() => dayjs(businessDate()));
   const date = day.format("YYYY-MM-DD");
-  const [server, setServer] = useState<{ key: string; entries: Entry[] }>({ key: "", entries: [] });
+  const [server, setServer] = useState<{ key: string; entries: Entry[]; saved: Saved[] }>({ key: "", entries: [], saved: [] });
   const [gameid, setGameid] = useState<number | null>(null);
   const key = source && gameid ? `${date}|${gameid}|${typ}|${source}` : null;
 
@@ -118,8 +123,8 @@ const QueueInsert: React.FC = () => {
   const pull = useCallback(async () => {
     // without the game times a message cannot be put in Open or Close
     if (!key || !source || !gamesKey) return;
-    const { data } = await apiClient.get<{ entries: Entry[] }>("/queue-doc", { params: { date, group: source } });
-    setServer({ key: `${date}|${source}`, entries: data.entries });
+    const { data } = await apiClient.get<{ entries: Entry[]; saved?: Saved[] }>("/queue-doc", { params: { date, group: source } });
+    setServer({ key: `${date}|${source}`, entries: data.entries, saved: data.saved ?? [] });
     setState((s) => {
       if (s.key !== key) return s;
       let next = s.draft;
@@ -181,6 +186,8 @@ const QueueInsert: React.FC = () => {
     return result;
   }, [server, date, source, gameid, gamesKey, types]);
 
+  const lastSaved = server.key === `${date}|${source}` ? server.saved.find((c) => c.gameid === gameid && c.typ === typ) : undefined;
+
   const save = async () => {
     if (!key || !source || draft.ids.length === 0) return;
     const sent = draft;
@@ -190,6 +197,7 @@ const QueueInsert: React.FC = () => {
         date,
         group: source,
         gameid,
+        typ,
         ids: sent.ids,
         message: sent.text,
         data: entries.map((e) => ({ number: e.number, typeid: e.typeid, type: e.type, amount: e.amount })),
@@ -246,9 +254,10 @@ const QueueInsert: React.FC = () => {
           </Button>
           {draft.ids.length > 0 && (
             <div className="queued-times">
-              Save adds the bets shown here and removes the {draft.ids.length} message{draft.ids.length > 1 ? "s" : ""} in this box, including any lines you took out.
+              Save adds the bets shown here and marks the {draft.ids.length} message{draft.ids.length > 1 ? "s" : ""} in this box as saved, including any lines you took out.
             </div>
           )}
+          {lastSaved && <div className="queued-times">Last saved at {dayjs(lastSaved.saved_at).format("hh:mm A")}</div>}
           {issues.length > 0 && <div className="queued-card__issue">{issues.length} line{issues.length > 1 ? "s" : ""} to fix before saving:</div>}
           {issues.slice(0, 8).map((l, n) => (
             <div key={n} className="queued-card__issue">
