@@ -5,7 +5,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import InsertHistoryEditor, { type LineIssueKind } from "./InsertHistoryEditor";
 import { useAssignments } from "./QueuedGroups";
 import { apiClient } from "./utils/api";
-import { gameTimes, typOfMessage, type Typ } from "./utils/queue";
+import { businessDate, gameTimes, typOfMessage, type Typ } from "./utils/queue";
 import { HEADER_RE, mappingFor, parseBets, type BetType } from "./utils/betParser";
 import { searchProps } from "./utils/selectSearch";
 import { useDocumentTitle } from "./utils/useDocumentTitle";
@@ -37,7 +37,7 @@ const loadDraft = (key: string): Draft => {
 const storeDraft = (key: string, draft: Draft) => {
   try {
     Object.keys(localStorage)
-      .filter((k) => k.startsWith(PREFIX) && !k.startsWith(PREFIX + dayjs().format("YYYY-MM-DD")))
+      .filter((k) => k.startsWith(PREFIX) && !k.startsWith(PREFIX + businessDate()))
       .forEach((k) => localStorage.removeItem(k));
     localStorage.setItem(PREFIX + key, JSON.stringify(draft));
   } catch {
@@ -62,7 +62,7 @@ const QueueInsert: React.FC = () => {
   const [paused, setPaused] = useState(false);
   const [saving, setSaving] = useState(false);
   const [types, setTypes] = useState<BetType[]>([]);
-  const [day, setDay] = useState<Dayjs>(dayjs());
+  const [day, setDay] = useState<Dayjs>(() => dayjs(businessDate()));
   const date = day.format("YYYY-MM-DD");
   const [server, setServer] = useState<{ key: string; entries: Entry[] }>({ key: "", entries: [] });
   const key = source ? `${date}|${typ}|${source}` : null;
@@ -185,7 +185,7 @@ const QueueInsert: React.FC = () => {
         <h2>Queue Insert</h2>
         <Select {...searchProps} showSearch optionFilterProp="label" placeholder="WhatsApp group" value={source} onChange={setSource} style={{ minWidth: 240 }}
           options={assignments.list.map((a) => ({ value: a.source_group, label: a.source_group }))} />
-        <DatePicker value={day} format="DD-MM-YYYY" allowClear={false} onChange={(d) => d && setDay(d)} disabledDate={(d) => d.isAfter(dayjs(), "day")} />
+        <DatePicker value={day} format="DD-MM-YYYY" allowClear={false} onChange={(d) => d && setDay(d)} disabledDate={(d) => d.isAfter(dayjs(businessDate()), "day")} />
         <Segmented<Typ> options={(["Open", "Close"] as Typ[]).map((t) => ({ value: t, label: `${t} · ${number.format(totals[t])}` }))} value={typ} onChange={setTyp} />
         <Button type={paused ? "primary" : "default"} icon={paused ? <CaretRightOutlined /> : <PauseOutlined />} onClick={() => setPaused((p) => !p)} disabled={!source}>
           {paused ? "Resume" : "Pause"}
