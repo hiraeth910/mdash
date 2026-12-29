@@ -623,7 +623,7 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
             <Card key={msg.id} className="history-message-card">
               <Card.Meta
                 title={
-                  <div className="whitespace-pre">
+                  <div className="history-message-text">
                             {msg.message.replace(/\r\n/g, '\n').split('\n').map((line, index) => (
   <div key={index}>{line}</div>
 ))}

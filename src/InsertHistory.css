@@ -737,3 +737,17 @@
 .cm-issue-filled {
   padding-left: 8px !important;
 }
+
+/* Long lines wrap onto the next line instead of running out of the card. */
+.history-message-card .ant-card-meta-detail {
+  min-width: 0;
+}
+.history-message-card .ant-card-meta-title {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.history-message-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
