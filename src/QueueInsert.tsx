@@ -1,32 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, Segmented, Select, Tag, message } from "antd";
+import { Button, DatePicker, Segmented, Select, Tag, message } from "antd";
 import { PauseOutlined, CaretRightOutlined } from "@ant-design/icons";
-import dayjs from "dayjs";
+import dayjs, { type Dayjs } from "dayjs";
 import InsertHistoryEditor, { type LineIssueKind } from "./InsertHistoryEditor";
 import { useAssignments } from "./QueuedGroups";
 import { apiClient } from "./utils/api";
 import { gameTimes, typOfMessage, type Typ } from "./utils/queue";
 import { HEADER_RE, mappingFor, parseBets, type BetType } from "./utils/betParser";
-import { useUserStore } from "./store/store";
 import { searchProps } from "./utils/selectSearch";
 import { useDocumentTitle } from "./utils/useDocumentTitle";
 import "./InsertHistory.css";
 import "./QueuedMessages.css";
 
-interface Doc {
-  fileId: string | null;
-  entries: { seq: number; at: string; text: string }[];
-  saved: Record<Typ, number>;
+interface Entry {
+  id: number;
+  at: string;
+  text: string;
 }
-// What is in the box, and the last message already put there.
+// What is in the box, and the messages it was built from.
 interface Draft {
   text: string;
-  seq: number;
-  fileId: string | null;
+  ids: number[];
 }
 
-const EMPTY: Draft = { text: "", seq: 0, fileId: null };
-const PREFIX = "queue-draft:";
+const EMPTY: Draft = { text: "", ids: [] };
+const PREFIX = "queue-box:";
 
 // Kept in this browser so a reload does not lose edits; dropped after a day.
 const loadDraft = (key: string): Draft => {
@@ -58,14 +56,15 @@ const clean = (text: string) =>
 // of the box; Pause holds them back while editing.
 const QueueInsert: React.FC = () => {
   useDocumentTitle("Queue Insert");
-  const { userId } = useUserStore();
   const assignments = useAssignments();
   const [source, setSource] = useState<string | null>(null);
   const [typ, setTyp] = useState<Typ>("Open");
   const [paused, setPaused] = useState(false);
   const [saving, setSaving] = useState(false);
   const [types, setTypes] = useState<BetType[]>([]);
-  const date = dayjs().format("YYYY-MM-DD");
+  const [day, setDay] = useState<Dayjs>(dayjs());
+  const date = day.format("YYYY-MM-DD");
+  const [server, setServer] = useState<{ key: string; entries: Entry[] }>({ key: "", entries: [] });
   const key = source ? `${date}|${typ}|${source}` : null;
 
   const [state, setState] = useState<{ key: string | null; draft: Draft; waiting: number }>({ key: null, draft: EMPTY, waiting: 0 });
@@ -102,17 +101,18 @@ const QueueInsert: React.FC = () => {
   const pull = useCallback(async () => {
     // without the game times a message cannot be put in Open or Close
     if (!key || !source || !description) return;
-    const { data } = await apiClient.get<Doc>("/queue-doc", { params: { date, group: source } });
+    const { data } = await apiClient.get<{ entries: Entry[] }>("/queue-doc", { params: { date, group: source } });
+    setServer({ key: `${date}|${source}`, entries: data.entries });
     setState((s) => {
-      if (s.key !== key || !data.fileId) return s;
+      if (s.key !== key) return s;
       let next = s.draft;
-      // an expired and restarted file numbers from 1 again
-      if (next.fileId !== data.fileId) next = { text: next.text, seq: 0, fileId: data.fileId };
-      // saved from another screen: that text must not be saved twice
-      if (data.saved[typ] > next.seq) next = { text: "", seq: data.saved[typ], fileId: data.fileId };
-      const fresh = data.entries.filter((e) => e.seq > next.seq && typOfMessage(description, e.at) === typ);
-      if (pausedRef.current || fresh.length === 0) return { ...s, draft: next, waiting: fresh.length };
-      next = { ...next, text: fresh.reduce((text, e) => join(text, clean(e.text)), next.text), seq: fresh[fresh.length - 1].seq };
+      const waitingIds = new Set(data.entries.map((e) => e.id));
+      // part of the box was saved on another screen, or expired: start again from what is left
+      if (next.ids.some((id) => !waitingIds.has(id))) next = EMPTY;
+      const have = new Set(next.ids);
+      const fresh = data.entries.filter((e) => !have.has(e.id) && typOfMessage(description, e.at) === typ);
+      if (pausedRef.current || fresh.length === 0) return next === s.draft && s.waiting === fresh.length ? s : { ...s, draft: next, waiting: fresh.length };
+      next = { text: fresh.reduce((text, e) => join(text, clean(e.text)), next.text), ids: [...next.ids, ...fresh.map((e) => e.id)] };
       return { ...s, draft: next, waiting: 0 };
     });
   }, [key, source, date, typ, description]);
@@ -142,43 +142,40 @@ const QueueInsert: React.FC = () => {
   }, [parsed]);
   const total = entries.reduce((sum, e) => sum + e.amount, 0);
   const times = gameTimes(description);
+  const number = new Intl.NumberFormat("en-IN");
+  // the total of everything not yet saved, for each half
+  const totals = useMemo(() => {
+    const result: Record<Typ, number> = { Open: 0, Close: 0 };
+    if (server.key !== `${date}|${source}` || !description) return result;
+    (["Open", "Close"] as Typ[]).forEach((t) => {
+      const text = server.entries.filter((e) => typOfMessage(description, e.at) === t).map((e) => clean(e.text)).join("\n");
+      result[t] = Object.values(parseBets(text, { typ: t, types }).grouped).flat().reduce((sum, e) => sum + e.amount, 0);
+    });
+    return result;
+  }, [server, date, source, description, types]);
 
   const save = async () => {
-    if (!key || !game || !group || !source) return;
+    if (!key || !source || draft.ids.length === 0) return;
     const sent = draft;
-    const createdat = dayjs().format("YYYY-MM-DD HH:mm:ss");
     setSaving(true);
     try {
-      await apiClient.post("/createorupdatedata", {
-        data: entries.map((e) => ({
-          flag: "I",
-          createdat,
-          number: e.number,
-          gameid: game.gameid,
-          game: game.gamename,
-          typeid: e.typeid,
-          type: e.type,
-          amount: e.amount,
-          uid: userId,
-          group: group.id,
-          grpname: group.groupname,
-          gamedate: date,
-        })),
-        messageData: { createdat, gameid: game.gameid, uid: userId, group: group.id, gamedate: date, message: sent.text },
+      await apiClient.post("/queue-doc/save", {
+        date,
+        group: source,
+        ids: sent.ids,
+        message: sent.text,
+        data: entries.map((e) => ({ number: e.number, typeid: e.typeid, type: e.type, amount: e.amount })),
       });
-    } catch {
-      message.error("Failed to save");
-      setSaving(false);
-      return;
+      // keep whatever arrived while saving
+      const gone = new Set(sent.ids);
+      setState((s) => (s.key === key ? { ...s, draft: { text: s.draft.text.slice(sent.text.length).replace(/^\n+/, ""), ids: s.draft.ids.filter((id) => !gone.has(id)) } } : s));
+      message.success("Saved");
+    } catch (error) {
+      const response = (error as { response?: { status?: number; data?: { message?: string } } }).response;
+      message.error(response?.data?.message || "Failed to save");
+      if (response?.status === 409) setState((s) => (s.key === key ? { ...s, draft: EMPTY } : s));
     }
-    // keep whatever arrived while saving
-    setState((s) => (s.key === key ? { ...s, draft: { ...s.draft, text: s.draft.text.slice(sent.text.length).replace(/^\n+/, "") } } : s));
-    message.success("Saved");
-    try {
-      if (sent.fileId) await apiClient.post("/queue-doc/saved", { date, group: source, typ, seq: sent.seq });
-    } catch {
-      message.warning("Saved, but the server did not record it. Do not clear this browser's data today.");
-    }
+    await pull().catch(() => undefined);
     setSaving(false);
   };
 
@@ -188,7 +185,8 @@ const QueueInsert: React.FC = () => {
         <h2>Queue Insert</h2>
         <Select {...searchProps} showSearch optionFilterProp="label" placeholder="WhatsApp group" value={source} onChange={setSource} style={{ minWidth: 240 }}
           options={assignments.list.map((a) => ({ value: a.source_group, label: a.source_group }))} />
-        <Segmented<Typ> options={["Open", "Close"]} value={typ} onChange={setTyp} />
+        <DatePicker value={day} format="DD-MM-YYYY" allowClear={false} onChange={(d) => d && setDay(d)} disabledDate={(d) => d.isAfter(dayjs(), "day")} />
+        <Segmented<Typ> options={(["Open", "Close"] as Typ[]).map((t) => ({ value: t, label: `${t} · ${number.format(totals[t])}` }))} value={typ} onChange={setTyp} />
         <Button type={paused ? "primary" : "default"} icon={paused ? <CaretRightOutlined /> : <PauseOutlined />} onClick={() => setPaused((p) => !p)} disabled={!source}>
           {paused ? "Resume" : "Pause"}
         </Button>
@@ -212,7 +210,7 @@ const QueueInsert: React.FC = () => {
             <strong>{new Intl.NumberFormat("en-IN").format(total)}</strong>
             <small>{entries.length} entries</small>
           </div>
-          <Button type="primary" onClick={save} loading={saving} disabled={!game || !group || entries.length === 0 || issues.length > 0}>
+          <Button type="primary" onClick={save} loading={saving} disabled={!game || !group || draft.ids.length === 0 || entries.length === 0 || issues.length > 0}>
             Save
           </Button>
           {issues.length > 0 && <div className="queued-card__issue">{issues.length} line{issues.length > 1 ? "s" : ""} to fix before saving:</div>}
