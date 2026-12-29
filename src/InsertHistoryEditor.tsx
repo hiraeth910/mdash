@@ -199,6 +199,11 @@ const InsertHistoryEditor: React.FC<InsertHistoryEditorProps> = ({
     const current = view.state.doc.toString();
     if (current === value) return;
     if (value === selfValue) return; // our own edit's value catching up to the prop, not an external change
+    // text added at the end (a live document growing) leaves the cursor where it is
+    if (current && value.startsWith(current)) {
+      view.dispatch({ changes: { from: current.length, insert: value.slice(current.length) } });
+      return;
+    }
     view.dispatch({
       changes: { from: 0, to: current.length, insert: value },
       selection: { anchor: value.length },

@@ -98,7 +98,7 @@ const AdminBar: React.FC = () => {
                 Queue Insert
               </Link>
               <Link to="/queued" className="admin-bar__link">
-                Queued messages
+                Group assignments
               </Link>
             </>
           )}

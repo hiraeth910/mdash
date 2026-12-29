@@ -13,7 +13,7 @@ import GamesPage from "./games";
 import Compare from "./compare";
 import ImagePasteStats from "./ImagePasteStats";
 import AdminBar from "./AdminBar";
-import QueuedMessages from "./QueuedMessages";
+import QueuedPage from "./QueuedPage";
 import QueueInsert from "./QueueInsert";
 import Notepad from "./Notepad";
 import Users from "./users";
@@ -205,7 +205,7 @@ const App: React.FC = () => {
           path="/queued"
           element={
             <ProtectedRoute allowedRoles={["user"]}>
-              <QueuedMessages />
+              <QueuedPage />
             </ProtectedRoute>
           }
         />

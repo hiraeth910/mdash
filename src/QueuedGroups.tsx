@@ -3,7 +3,7 @@ import { Button, Input, Select, Table, message } from "antd";
 import { apiClient } from "./utils/api";
 import { useUserStore } from "./store/store";
 import { searchProps } from "./utils/selectSearch";
-import { gameTimes, typAt } from "./utils/queue";
+import { gameTimes } from "./utils/queue";
 
 interface Assignment {
   source_group: string;
@@ -33,18 +33,6 @@ export function useAssignments() {
     return () => window.clearInterval(timer);
   }, [reload, userId]);
 
-  // "Game / Group" a message will be added to, or null when it still needs assigning.
-  const target = useCallback(
-    (source: string | null) => {
-      const found = source ? list.find((a) => a.source_group === source) : undefined;
-      if (!found?.gameid) return null; // unassigned messages go nowhere
-      const game = games.find((g) => g.gameid === found.gameid);
-      const group = groups.find((g) => g.id === found.groupid);
-      return game && group ? `${game.gamename.trim()} / ${group.groupname}` : null;
-    },
-    [list, games, groups]
-  );
-
   // previous: the name being replaced, when the group name itself was edited
   const save = async (source_group: string, gameid: number | null, groupid: number | null, previous?: string) => {
     try {
@@ -59,17 +47,7 @@ export function useAssignments() {
     }
   };
 
-  // Open, Close or null (closed) for a message sent at that time; undefined while unassigned
-  const typOf = useCallback(
-    (source: string | null, sentAt: string) => {
-      const found = source ? list.find((a) => a.source_group === source) : undefined;
-      const game = games.find((g) => g.gameid === found?.gameid);
-      return game ? typAt(game.gamedescription, sentAt) : undefined;
-    },
-    [list, games]
-  );
-
-  return { list, games, groups, target, typOf, save };
+  return { list, games, groups, save };
 }
 
 const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignments> }> = ({ row, assignments }) => {
@@ -102,7 +80,7 @@ const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignm
       {row.gameid && <Button onClick={() => assignments.save(row.source_group, null, null)}>Clear</Button>}
       {times && (
         <span className="queued-times">
-          Open before {times.open} · Close before {times.close}
+          Open before {times.open}, Close from then on
         </span>
       )}
     </div>
