@@ -30,7 +30,7 @@ interface Draft {
 }
 
 const EMPTY: Draft = { text: "", ids: [] };
-const PREFIX = "queue-box:";
+const PREFIX = "queue-box2:"; // a new name drops any box saved before
 
 // Kept in this browser so a reload does not lose edits; dropped after a day.
 const loadDraft = (key: string): Draft => {
@@ -175,7 +175,8 @@ const QueueInsert: React.FC = () => {
     if (state.key) storeDraft(state.key, state.draft);
   }, [state.key, state.draft]);
 
-  const setText = (text: string) => setState((s) => ({ ...s, draft: { ...s.draft, text } }));
+  // only the box it was typed in may change
+  const setText = (text: string) => setState((s) => (s.key === key ? { ...s, draft: { ...s.draft, text } } : s));
 
   const parsed = useMemo(() => parseBets(draft.text, { typ, types }), [draft.text, typ, types]);
   const entries = Object.values(parsed.grouped).flat();
@@ -282,7 +283,7 @@ const QueueInsert: React.FC = () => {
       <div className="queue-insert__grid">
         <div className="input-section">
           <div className={`input-shell ${parsed.invalids.length > 0 ? "input-shell--error" : ""}`}>
-            <InsertHistoryEditor value={draft.text} onValueChange={(value) => setText(value)} issueMap={issueMap} onPasteImages={() => undefined} className="input-editor" disabled={!source} />
+            <InsertHistoryEditor key={key ?? "none"} value={draft.text} onValueChange={(value) => setText(value)} issueMap={issueMap} onPasteImages={() => undefined} className="input-editor" disabled={!source} />
           </div>
           <div className="entry-total">
             <span>Total</span>
@@ -295,7 +296,7 @@ const QueueInsert: React.FC = () => {
             </Button>
           ) : (
             <Popconfirm
-              title={`Add ${entries.length} entries (${number.format(total)})?`}
+              title={`Add ${entries.length} entries (${number.format(total)}) to ${game?.name.trim()} / ${group?.groupname}?`}
               description="This text is not linked to waiting messages. Check it is not already in History."
               okText="Update"
               onConfirm={save}
