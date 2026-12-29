@@ -751,3 +751,17 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* The history list scrolls inside the popup, with a scroll bar that is always easy to see. */
+.modal-body-content {
+  max-height: 65vh;
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+  padding-right: 6px;
+  scrollbar-width: auto;
+  scrollbar-color: var(--color-primary) var(--color-surface-muted);
+}
+.modal-body-content > .history-message-card {
+  flex: none;
+  margin-bottom: 8px;
+}
