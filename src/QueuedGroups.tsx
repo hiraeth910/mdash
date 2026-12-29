@@ -52,8 +52,10 @@ export function useAssignments() {
       if (previous && previous !== source_group) await apiClient.put("/queued-groups", { source_group: previous, gameid: null, groupid: null });
       await reload();
       message.success("Saved");
-    } catch {
-      message.error("Failed to save");
+      return true;
+    } catch (err) {
+      message.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Failed to save");
+      return false;
     }
   };
 
@@ -70,7 +72,7 @@ export function useAssignments() {
   return { list, games, groups, target, typOf, save };
 }
 
-const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignments>; onRemove: (name: string) => void }> = ({ row, assignments, onRemove }) => {
+const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignments> }> = ({ row, assignments }) => {
   const [name, setName] = useState(row.source_group);
   const [gameid, setGameid] = useState(row.gameid);
   const [groupid, setGroupid] = useState(row.groupid);
@@ -85,7 +87,6 @@ const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignm
   const save = async () => {
     if (!gameid || !groupid) return;
     await assignments.save(next, gameid, groupid, row.gameid ? row.source_group : undefined);
-    if (next !== row.source_group) onRemove(row.source_group);
   };
 
   return (
@@ -110,33 +111,35 @@ const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignm
 
 const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments> }> = ({ assignments }) => {
   const [name, setName] = useState("");
-  const [added, setAdded] = useState<string[]>([]);
-  const extra = added
-    .filter((n) => !assignments.list.some((a) => a.source_group === n))
-    .map((n) => ({ source_group: n, messages: 0, gameid: null, groupid: null }));
+  const [gameid, setGameid] = useState<number | null>(null);
+  const [groupid, setGroupid] = useState<number | null>(null);
+
+  const add = async () => {
+    if (!name.trim() || !gameid || !groupid) return;
+    if (await assignments.save(name.trim(), gameid, groupid)) setName("");
+  };
 
   return (
     <>
-      <Input.Search
-        placeholder="Add a group name before its first message"
-        enterButton="Add"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        onSearch={(v) => {
-          if (v.trim()) setAdded((a) => [...new Set([...a, v.trim()])]);
-          setName("");
-        }}
-        style={{ maxWidth: 420, marginBottom: 12 }}
-      />
+      <div className="queued-assign queued-assign--new">
+        <Input value={name} onChange={(e) => setName(e.target.value)} onPressEnter={add} placeholder="WhatsApp group name" aria-label="New group name" style={{ width: 200 }} />
+        <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Game" value={gameid} onChange={setGameid} style={{ minWidth: 180 }}
+          options={assignments.games.map((g) => ({ value: g.gameid, label: g.gamename.trim() }))} />
+        <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Group" value={groupid} onChange={setGroupid} style={{ minWidth: 180 }}
+          options={assignments.groups.map((g) => ({ value: g.id, label: g.groupname }))} />
+        <Button type="primary" disabled={!name.trim() || !gameid || !groupid} onClick={add}>
+          Add
+        </Button>
+      </div>
       <Table<Assignment>
         size="small"
         pagination={false}
         scroll={{ x: true }}
         rowKey="source_group"
-        dataSource={[...assignments.list, ...extra]}
+        dataSource={assignments.list}
         locale={{ emptyText: "No group names yet" }}
         columns={[
-          { title: "Group name, game and group", render: (_, row) => <Row row={row} assignments={assignments} onRemove={(n) => setAdded((a) => a.filter((x) => x !== n))} /> },
+          { title: "Group name, game and group", render: (_, row) => <Row row={row} assignments={assignments} /> },
           { title: "Messages", dataIndex: "messages", width: 90, align: "right" },
         ]}
       />
