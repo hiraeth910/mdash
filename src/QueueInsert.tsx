@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import UserHeader from "./components/UserHeader";
 import { Button, DatePicker, Popconfirm, Select, Tag, message } from "antd";
 import { PauseOutlined, CaretRightOutlined } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
@@ -260,6 +261,7 @@ const QueueInsert: React.FC = () => {
 
   return (
     <div className="insert-history-page queue-insert">
+      <UserHeader />
       <div className="queued-toolbar">
         <h2>Queue Insert</h2>
         <Select {...searchProps} showSearch optionFilterProp="label" placeholder="WhatsApp group" value={source} onChange={setSource} style={{ minWidth: 240 }}
