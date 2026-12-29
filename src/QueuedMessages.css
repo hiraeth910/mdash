@@ -27,3 +27,5 @@
 @media (max-width: 900px) { .queue-insert__grid { grid-template-columns: 1fr; } .queue-viewer { max-height: 40vh; } }
 .queued-times { color: var(--color-text-muted); font-size: 0.8rem; align-self: center; }
 .queued-assign--new { margin-bottom: 12px; }
+.queued-games { display: flex; flex-direction: column; gap: 8px; }
+.queued-games__add { align-self: flex-start; }

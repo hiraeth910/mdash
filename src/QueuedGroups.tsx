@@ -58,7 +58,29 @@ export function useAssignments() {
   return { list, games, groups, save, remove };
 }
 
-const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignments> }> = ({ row, assignments }) => {
+// games on one WhatsApp group must not overlap; a day starts at 1am
+const overlaps = (a?: string, b?: string) => {
+  const span = (d?: string) => {
+    const t = gameTimes(d);
+    if (!t) return null;
+    const at = (x: string) => (Number(x.split(":")[0]) * 60 + Number(x.split(":")[1]) + 1380) % 1440;
+    return { open: at(t.open), close: at(t.close) };
+  };
+  const x = span(a);
+  const y = span(b);
+  return !x || !y || (x.open < y.close && y.open < x.close);
+};
+
+interface RowProps {
+  row: Assignment;
+  assignments: ReturnType<typeof useAssignments>;
+  // the other games already on this WhatsApp group
+  others: number[];
+  // set on the blank row for another game: closes it
+  onDone?: () => void;
+}
+
+const Row: React.FC<RowProps> = ({ row, assignments, others, onDone }) => {
   const [name, setName] = useState(row.source_group);
   const [gameid, setGameid] = useState(row.gameid);
   const [groupid, setGroupid] = useState(row.groupid);
@@ -72,20 +94,28 @@ const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignm
   const unchanged = next === row.source_group && gameid === row.gameid && groupid === row.groupid;
   const save = async () => {
     if (!gameid || !groupid) return;
-    await assignments.save(next, gameid, groupid, row.gameid ? { source_group: row.source_group, gameid: row.gameid } : undefined);
+    const ok = await assignments.save(next, gameid, groupid, row.gameid ? { source_group: row.source_group, gameid: row.gameid } : undefined);
+    if (ok) onDone?.();
   };
+
+  const taken = assignments.games.filter((g) => others.includes(g.gameid));
+  const gameOptions = assignments.games.map((g) => {
+    const clash = taken.some((t) => t.gameid === g.gameid || overlaps(t.gamedescription, g.gamedescription));
+    return { value: g.gameid, label: `${g.gamename.trim()}${clash ? " (times overlap)" : ""}`, disabled: clash };
+  });
 
   return (
     <div className="queued-assign">
-      <Input value={name} onChange={(e) => setName(e.target.value)} aria-label="Group name" style={{ width: 200 }} />
+      <Input value={name} onChange={(e) => setName(e.target.value)} aria-label="Group name" disabled={!!onDone} style={{ width: 200 }} />
       <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Game" value={gameid} onChange={setGameid} style={{ minWidth: 180 }}
-        options={assignments.games.map((g) => ({ value: g.gameid, label: g.gamename.trim() }))} />
+        options={gameOptions} />
       <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Group" value={groupid} onChange={setGroupid} style={{ minWidth: 180 }}
         options={assignments.groups.map((g) => ({ value: g.id, label: g.groupname }))} />
       <Button type="primary" disabled={!next || !gameid || !groupid || unchanged} onClick={save}>
         Save
       </Button>
       {row.gameid !== null && <Button onClick={() => assignments.remove(row.source_group, row.gameid as number)}>Remove</Button>}
+      {onDone && <Button onClick={onDone}>Cancel</Button>}
       {times && (
         <span className="queued-times">
           {times.open} to {times.close}
@@ -99,6 +129,13 @@ const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments> }>
   const [name, setName] = useState("");
   const [gameid, setGameid] = useState<number | null>(null);
   const [groupid, setGroupid] = useState<number | null>(null);
+
+  // names with a blank row open for another game
+  const [adding, setAdding] = useState<string[]>([]);
+  const byName = [...new Set(assignments.list.map((a) => a.source_group))].map((source_group) => {
+    const rows = assignments.list.filter((a) => a.source_group === source_group);
+    return { source_group, rows, messages: rows[0].messages };
+  });
 
   const add = async () => {
     const missing = [!name.trim() && "the group name", !gameid && "a game", !groupid && "a group"].filter(Boolean).join(", ");
@@ -121,15 +158,36 @@ const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments> }>
           Add
         </Button>
       </div>
-      <Table<Assignment>
+      <Table<(typeof byName)[number]>
         size="small"
         pagination={false}
         scroll={{ x: true }}
-        rowKey={(row) => `${row.source_group}|${row.gameid}`}
-        dataSource={assignments.list}
+        rowKey="source_group"
+        dataSource={byName}
         locale={{ emptyText: "No group names yet" }}
         columns={[
-          { title: "Group name, game and group", render: (_, row) => <Row row={row} assignments={assignments} /> },
+          {
+            title: "Group name, games and groups",
+            render: (_, { source_group, rows }) => {
+              const games = rows.flatMap((r) => (r.gameid === null ? [] : [r.gameid]));
+              const close = () => setAdding((a) => a.filter((n) => n !== source_group));
+              return (
+                <div className="queued-games">
+                  {rows.map((r) => (
+                    <Row key={r.gameid ?? "none"} row={r} assignments={assignments} others={games.filter((g) => g !== r.gameid)} />
+                  ))}
+                  {games.length > 0 &&
+                    (adding.includes(source_group) ? (
+                      <Row row={{ source_group, messages: 0, gameid: null, groupid: rows[0].groupid }} assignments={assignments} others={games} onDone={close} />
+                    ) : (
+                      <Button type="dashed" size="small" className="queued-games__add" onClick={() => setAdding((a) => [...a, source_group])}>
+                        + Add another game
+                      </Button>
+                    ))}
+                </div>
+              );
+            },
+          },
           { title: "Messages", dataIndex: "messages", width: 90, align: "right" },
         ]}
       />
