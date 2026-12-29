@@ -21,6 +21,17 @@ const AdminBar: React.FC = () => {
   const [percent, setPercent] = useState(0);
   const isSuper = userRole === "superadmin";
   const isUser = userRole === "user";
+  const [queueAccess, setQueueAccess] = useState(false);
+
+  // the server decides by account id who may see the message queue
+  useEffect(() => {
+    setQueueAccess(false);
+    if (!isUser) return;
+    apiClient
+      .get<{ allowed: boolean }>("/queue-access")
+      .then((res) => setQueueAccess(res.data.allowed))
+      .catch(() => undefined);
+  }, [isUser, userId]);
 
   // A login from before the name was remembered: look it up once.
   useEffect(() => {
@@ -81,10 +92,15 @@ const AdminBar: React.FC = () => {
               Practice insert
             </Link>
           )}
-          {isUser && name === "rmquser" && (
-            <Link to="/queued" className="admin-bar__link">
-              Queued messages
-            </Link>
+          {isUser && queueAccess && (
+            <>
+              <Link to="/queue-insert" className="admin-bar__link">
+                Queue Insert
+              </Link>
+              <Link to="/queued" className="admin-bar__link">
+                Queued messages
+              </Link>
+            </>
           )}
           {isSuper && (
             <Link to="/image-paste-stats" className="admin-bar__link">

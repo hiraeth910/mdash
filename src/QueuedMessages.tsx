@@ -1,24 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button, DatePicker, Input, Popconfirm, Select, Spin, Tabs, Tag, message } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
-import { apiClient } from "./utils/api";
-import { HEADER_RE, parseBets, type BetType } from "./utils/betParser";
-import { fillWithNextValue } from "./utils/helpter";
+import { addQueued, prepare, read, useBetTypes, useQueuedDay, type Typ } from "./utils/queue";
 import { useDocumentTitle } from "./utils/useDocumentTitle";
 import "./QueuedMessages.css";
 import QueuedGroups, { useAssignments } from "./QueuedGroups";
 
-type Typ = "Open" | "Close";
-interface Queued {
-  id: number;
-  message: string;
-  received_at: string;
-  status: "pending" | "processing" | "inserted";
-  edited_message: string | null;
-  inserted_message_id: number | null;
-  source_group: string | null;
-  sender: string | null;
-}
 interface Edit {
   text?: string;
   typ?: Typ;
@@ -27,83 +14,19 @@ interface Edit {
 
 const BATCH = 10;
 
-// Same clean-up Insert History applies to pasted text.
-const prepare = (raw: string) => {
-  const cleaned = raw
-    .split(/\r?\n/)
-    .map((line) => line.replace(HEADER_RE, ""))
-    .join("\n");
-  return /^[0-9A-Za-z]+[=\-+:;,.xX]$/m.test(cleaned) ? fillWithNextValue(cleaned, -1) : cleaned;
-};
-
-const read = (text: string, typ: Typ, types: BetType[]) => {
-  const result = parseBets(text, { typ, types });
-  const entries = Object.values(result.grouped).flat();
-  const issues = [...result.invalids, ...result.ambigs];
-  return { entries, issues, clean: entries.length > 0 && issues.length === 0 };
-};
-
 const QueuedMessages: React.FC = () => {
   useDocumentTitle("Queued messages");
   const [date, setDate] = useState<Dayjs>(dayjs());
   const [defaultTyp, setDefaultTyp] = useState<Typ>("Open");
-  const [types, setTypes] = useState<BetType[] | null>(null);
-  const [items, setItems] = useState<Queued[]>([]);
+  const types = useBetTypes();
   const [edits, setEdits] = useState<Record<number, Edit>>({});
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const assignments = useAssignments();
   const [tab, setTab] = useState("messages");
   const sentinel = useRef<HTMLDivElement>(null);
   const dateStr = date.format("YYYY-MM-DD");
-  const current = useRef(dateStr);
-  current.current = dateStr;
-
-  // newest first, one row per id
-  const merge = useCallback((rows: Queued[]) => {
-    setItems((prev) => {
-      const byId = new Map(prev.map((r) => [r.id, r]));
-      rows.forEach((r) => byId.set(r.id, r));
-      return [...byId.values()].sort((a, b) => b.id - a.id);
-    });
-  }, []);
-
-  const load = useCallback(
-    async (params: { before?: number; after?: number } = {}) => {
-      const res = await apiClient.get<{ items: Queued[]; hasMore: boolean }>("/queued-messages", { params: { date: dateStr, ...params } });
-      if (current.current !== dateStr) return; // the day was changed while loading
-      merge(res.data.items);
-      if (!params.after) setHasMore(res.data.hasMore);
-    },
-    [dateStr, merge]
-  );
-
-  useEffect(() => {
-    apiClient
-      .get<{ gameid: number; gamename: string }[]>("/types")
-      .then((res) => setTypes(res.data.map((t) => ({ typeid: t.gameid, typename: t.gamename.toLowerCase() }))))
-      .catch(() => message.error("Failed to fetch types"));
-  }, []);
-
-  useEffect(() => {
-    setItems([]);
-    setEdits({});
-    setHasMore(false);
-    setLoading(true);
-    load()
-      .catch((err) => message.error(err?.response?.data?.message || "Failed to load queued messages"))
-      .finally(() => setLoading(false));
-  }, [load]);
-
-  // new arrivals
-  const newest = items[0]?.id;
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      load(newest ? { after: newest } : {}).catch(() => undefined);
-    }, 10000);
-    return () => window.clearInterval(timer);
-  }, [load, newest]);
+  const { items, hasMore, loading, load, merge } = useQueuedDay(dateStr);
+  useEffect(() => setEdits({}), [dateStr]);
 
   const oldest = items[items.length - 1]?.id;
   useEffect(() => {
@@ -124,11 +47,11 @@ const QueuedMessages: React.FC = () => {
       items.map((item) => {
         const edit = edits[item.id] ?? {};
         const text = edit.text ?? item.edited_message ?? prepare(item.message);
-        const typ = edit.typ ?? defaultTyp;
+        const typ = edit.typ ?? assignments.typOf(item.source_group) ?? defaultTyp;
         const target = assignments.target(item.source_group);
         return { item, text, typ, target, error: edit.error, ...read(text, typ, types ?? []) };
       }),
-    [items, edits, defaultTyp, types, assignments.target]
+    [items, edits, defaultTyp, types, assignments.target, assignments.typOf]
   );
   const ready = rows.filter((r) => r.item.status === "pending" && r.clean && r.target);
 
@@ -141,14 +64,14 @@ const QueuedMessages: React.FC = () => {
     try {
       for (let i = 0; i < list.length; i += BATCH) {
         const batch = list.slice(i, i + BATCH);
-        const res = await apiClient.post<{ results: { id: number; ok: boolean; messageId?: number; error?: string }[] }>("/queued-messages/insert", {
-          items: batch.map((r) => ({
+        const results = await addQueued(
+          batch.map((r) => ({
             id: r.item.id,
             message: r.text,
             data: r.entries.map((e) => ({ number: e.number, typeid: e.typeid, type: e.type, amount: e.amount })),
-          })),
-        });
-        res.data.results.forEach((result) => {
+          }))
+        );
+        results.forEach((result) => {
           const row = batch.find((r) => r.item.id === result.id);
           if (!row) return;
           if (result.ok) {
@@ -200,7 +123,8 @@ const QueuedMessages: React.FC = () => {
       ) : rows.length === 0 ? (
         <p className="queued-empty">No messages for this day yet.</p>
       ) : (
-        rows.map(({ item, text, typ, target, entries, issues, clean, error }) => {
+        rows.map((row) => {
+          const { item, text, typ, target, entries, issues, clean, error } = row;
           const done = item.status !== "pending";
           return (
             <div key={item.id} className={`queued-card ${done ? "queued-card--done" : clean ? "" : "queued-card--error"}`}>
@@ -238,13 +162,14 @@ const QueuedMessages: React.FC = () => {
                         Line {l.line + 1} “{l.raw.trim()}”: {l.reason}
                       </div>
                     ))}
+                  {!done && item.auto_note && <div className="queued-card__issue">Not added automatically: {item.auto_note}</div>}
                   {error && <div className="queued-card__issue">{error}</div>}
                   <div className="queued-card__foot">
                     <strong>Total {entries.reduce((s, e) => s + e.amount, 0)}</strong>
                     {!done && (
                       <>
                         <Select<Typ> size="small" value={typ} onChange={(v) => change(item.id, { typ: v })} options={[{ value: "Open", label: "Open" }, { value: "Close", label: "Close" }]} style={{ width: 90 }} />
-                        <Button size="small" disabled={!clean || !target || sending} onClick={() => send([{ item, text, typ, target, entries, issues, clean, error }])}>
+                        <Button size="small" disabled={!clean || !target || sending} onClick={() => send([row])}>
                           Add
                         </Button>
                       </>

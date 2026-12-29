@@ -14,6 +14,7 @@ import Compare from "./compare";
 import ImagePasteStats from "./ImagePasteStats";
 import AdminBar from "./AdminBar";
 import QueuedMessages from "./QueuedMessages";
+import QueueInsert from "./QueueInsert";
 import Notepad from "./Notepad";
 import Users from "./users";
 import InsertHistory from "./InsertHistory";
@@ -205,6 +206,14 @@ const App: React.FC = () => {
           element={
             <ProtectedRoute allowedRoles={["user"]}>
               <QueuedMessages />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/queue-insert"
+          element={
+            <ProtectedRoute allowedRoles={["user"]}>
+              <QueueInsert />
             </ProtectedRoute>
           }
         />

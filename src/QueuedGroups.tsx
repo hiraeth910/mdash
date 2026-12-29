@@ -9,6 +9,7 @@ interface Assignment {
   messages: number;
   gameid: number | null;
   groupid: number | null;
+  typ?: "Open" | "Close";
 }
 
 // Which game and group the messages of each source (WhatsApp) group go to.
@@ -45,9 +46,9 @@ export function useAssignments() {
   );
 
   // previous: the name being replaced, when the group name itself was edited
-  const save = async (source_group: string, gameid: number | null, groupid: number | null, previous?: string) => {
+  const save = async (source_group: string, gameid: number | null, groupid: number | null, typ: "Open" | "Close" = "Open", previous?: string) => {
     try {
-      await apiClient.put("/queued-groups", { source_group, gameid, groupid });
+      await apiClient.put("/queued-groups", { source_group, gameid, groupid, typ });
       if (previous && previous !== source_group) await apiClient.put("/queued-groups", { source_group: previous, gameid: null, groupid: null });
       await reload();
       message.success("Saved");
@@ -56,7 +57,9 @@ export function useAssignments() {
     }
   };
 
-  return { list, games, groups, target, save };
+  const typOf = useCallback((source: string | null) => (source ? list.find((a) => a.source_group === source)?.typ : undefined), [list]);
+
+  return { list, games, groups, target, typOf, save };
 }
 
 const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignments>; onRemove: (name: string) => void }> = ({ row, assignments, onRemove }) => {
@@ -68,11 +71,14 @@ const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignm
     setGroupid(row.groupid);
   }, [row.gameid, row.groupid]);
 
+  const [typ, setTyp] = useState(row.typ ?? "Open");
+  useEffect(() => setTyp(row.typ ?? "Open"), [row.typ]);
+
   const next = name.trim();
-  const unchanged = next === row.source_group && gameid === row.gameid && groupid === row.groupid;
+  const unchanged = next === row.source_group && gameid === row.gameid && groupid === row.groupid && typ === (row.typ ?? "Open");
   const save = async () => {
     if (!gameid || !groupid) return;
-    await assignments.save(next, gameid, groupid, row.gameid ? row.source_group : undefined);
+    await assignments.save(next, gameid, groupid, typ, row.gameid ? row.source_group : undefined);
     if (next !== row.source_group) onRemove(row.source_group);
   };
 
@@ -83,6 +89,7 @@ const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignm
         options={assignments.games.map((g) => ({ value: g.gameid, label: g.gamename.trim() }))} />
       <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Group" value={groupid} onChange={setGroupid} style={{ minWidth: 180 }}
         options={assignments.groups.map((g) => ({ value: g.id, label: g.groupname }))} />
+      <Select value={typ} onChange={setTyp} style={{ width: 90 }} options={[{ value: "Open", label: "Open" }, { value: "Close", label: "Close" }]} />
       <Button type="primary" disabled={!next || !gameid || !groupid || unchanged} onClick={save}>
         Save
       </Button>
