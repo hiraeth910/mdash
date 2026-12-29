@@ -715,3 +715,25 @@
   padding: 0 0.45rem;
   line-height: 1;
 }
+
+/* Dark mode: the tints above are too faint to tell apart on a dark box. */
+:root:not([data-theme="light"]) .cm-issue-invalid {
+  background: rgba(239, 68, 68, 0.45);
+  box-shadow: inset 4px 0 0 #ff6b6b;
+  color: #ffffff;
+}
+:root:not([data-theme="light"]) .cm-issue-ambig {
+  background: rgba(251, 191, 36, 0.42);
+  box-shadow: inset 4px 0 0 #fbbf24;
+  color: #ffffff;
+}
+:root:not([data-theme="light"]) .cm-issue-filled {
+  background: rgba(56, 189, 248, 0.22);
+  box-shadow: inset 4px 0 0 #38bdf8;
+  text-decoration-color: #38bdf8;
+}
+.cm-issue-invalid,
+.cm-issue-ambig,
+.cm-issue-filled {
+  padding-left: 8px !important;
+}
