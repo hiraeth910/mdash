@@ -164,16 +164,6 @@ const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments> }>
 
   return (
     <>
-      <div className="queued-assign queued-assign--new">
-        <Input value={name} onChange={(e) => setName(e.target.value)} onPressEnter={add} placeholder="WhatsApp group name" aria-label="New group name" style={{ width: 200 }} />
-        <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Game" value={gameid} onChange={setGameid} style={{ minWidth: 180 }}
-          options={assignments.games.map((g) => ({ value: g.gameid, label: g.gamename.trim() }))} />
-        <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Group" value={groupid} onChange={setGroupid} style={{ minWidth: 180 }}
-          options={assignments.groups.map((g) => ({ value: g.id, label: g.groupname }))} />
-        <Button type="primary" onClick={add}>
-          Add
-        </Button>
-      </div>
       <Table<(typeof byName)[number]>
         size="small"
         pagination={false}
@@ -207,6 +197,16 @@ const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments> }>
           { title: "Messages", dataIndex: "messages", width: 90, align: "right" },
         ]}
       />
+      <div className="queued-assign queued-assign--new">
+        <Input value={name} onChange={(e) => setName(e.target.value)} onPressEnter={add} placeholder="WhatsApp group name" aria-label="New group name" style={{ width: 200 }} />
+        <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Game" value={gameid} onChange={setGameid} style={{ minWidth: 180 }}
+          options={assignments.games.map((g) => ({ value: g.gameid, label: g.gamename.trim() }))} />
+        <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Group" value={groupid} onChange={setGroupid} style={{ minWidth: 180 }}
+          options={assignments.groups.map((g) => ({ value: g.id, label: g.groupname }))} />
+        <Button type="primary" onClick={add}>
+          Add
+        </Button>
+      </div>
     </>
   );
 };
