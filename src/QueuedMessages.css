@@ -14,3 +14,4 @@
 .queued-card__foot { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; }
 .queued-card__foot strong { margin-right: auto; }
 @media (max-width: 640px) { .queued-card__body { grid-template-columns: 1fr; } }
+.queued-assign { display: flex; flex-wrap: wrap; gap: 8px; }
