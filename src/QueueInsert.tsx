@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, DatePicker, Select, Tag, message } from "antd";
+import { Button, DatePicker, Popconfirm, Select, Tag, message } from "antd";
 import { PauseOutlined, CaretRightOutlined } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
 import InsertHistoryEditor, { type LineIssueKind } from "./InsertHistoryEditor";
@@ -7,6 +7,7 @@ import { useAssignments } from "./QueuedGroups";
 import { apiClient } from "./utils/api";
 import { businessDate, gameTimes, slotOf, type Typ } from "./utils/queue";
 import { HEADER_RE, mappingFor, parseBets, type BetType } from "./utils/betParser";
+import { useUserStore } from "./store/store";
 import { searchProps } from "./utils/selectSearch";
 import { useDocumentTitle } from "./utils/useDocumentTitle";
 import "./InsertHistory.css";
@@ -72,6 +73,7 @@ const clean = (text: string) =>
 const QueueInsert: React.FC = () => {
   useDocumentTitle("Queue Insert");
   const assignments = useAssignments();
+  const { userId } = useUserStore();
   const [remembered] = useState(lastOpen);
   const [source, setSource] = useState<string | null>(remembered.source);
   const [typ, setTyp] = useState<Typ>("Open");
@@ -212,20 +214,28 @@ const QueueInsert: React.FC = () => {
     ? "Choose a WhatsApp group."
     : !game || !group
       ? "Choose a game. If none is listed, assign this group under Group assignments."
-      : draft.ids.length === 0
-        ? "No new messages in this box. Check the other Open/Close half or game."
-        : entries.length === 0
-          ? "No bets found in these messages."
+      : entries.length === 0
+          ? "No bets in the box."
           : issues.length > 0
             ? "Fix the marked lines first."
             : null;
 
   const save = async () => {
-    if (!key || !source || draft.ids.length === 0) return;
+    if (!key || !source || !game || !group) return;
     const sent = draft;
     setSaving(true);
     try {
-      await apiClient.post("/queue-doc/save", {
+      if (sent.ids.length === 0) {
+        // typed or pasted text with no queue messages behind it: a normal insert
+        const createdat = dayjs().format("YYYY-MM-DD HH:mm:ss");
+        await apiClient.post("/createorupdatedata", {
+          data: entries.map((e) => ({
+            flag: "I", createdat, number: e.number, gameid: game.gameid, game: game.name, typeid: e.typeid, type: e.type,
+            amount: e.amount, uid: userId, group: group.id, grpname: group.groupname, gamedate: date,
+          })),
+          messageData: { createdat, gameid: game.gameid, uid: userId, group: group.id, gamedate: date, message: sent.text },
+        });
+      } else await apiClient.post("/queue-doc/save", {
         date,
         group: source,
         gameid,
@@ -279,9 +289,24 @@ const QueueInsert: React.FC = () => {
             <strong>{new Intl.NumberFormat("en-IN").format(total)}</strong>
             <small>{entries.length} entries</small>
           </div>
-          <Button type="primary" onClick={save} loading={saving} disabled={blocked !== null}>
-            Update
-          </Button>
+          {draft.ids.length > 0 ? (
+            <Button type="primary" onClick={save} loading={saving} disabled={blocked !== null}>
+              Update
+            </Button>
+          ) : (
+            <Popconfirm
+              title={`Add ${entries.length} entries (${number.format(total)})?`}
+              description="This text is not linked to waiting messages. Check it is not already in History."
+              okText="Update"
+              onConfirm={save}
+              disabled={blocked !== null}
+              getPopupContainer={() => document.body}
+            >
+              <Button type="primary" loading={saving} disabled={blocked !== null}>
+                Update
+              </Button>
+            </Popconfirm>
+          )}
           {blocked && <div className="queued-times">{blocked}</div>}
           {draft.ids.length > 0 && (
             <div className="queued-times">
