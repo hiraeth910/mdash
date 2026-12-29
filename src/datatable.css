@@ -706,6 +706,18 @@
   transform: translateY(-1px);
 }
 
+/* the user's few entries share the width, so none is off screen */
+.bottom-navigator--fit .nav-item {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  padding: 0.5rem 0.125rem;
+}
+
+.bottom-navigator--fit .logout-btn {
+  flex: 0 0 44px;
+}
+
 /* Hide bottom navigator on desktop */
 @media (min-width: 769px) {
   .bottom-navigator {

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useQueueAccess } from "./utils/useQueueAccess";
 import { Table, Button, Modal, Input, Select, message, Spin, DatePicker, Checkbox, Grid } from "antd";
 import { EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import { Link, useParams } from "react-router-dom";
@@ -42,6 +43,7 @@ interface Err {
 }
 
 const HistoryTable: React.FC = () => {
+  const queueAccess = useQueueAccess();
   const { userId } = useUserStore();
   const { gameId, gamename } = useParams<{ gameId: string; gamename: string }>();
   const [loading, setLoading] = useState(false);
@@ -632,6 +634,7 @@ const handleCheckboxChange = (id: number, checked: boolean) => {
           HISTORY
         </Link>
         <Link to={`/data/${gameId}/${gamename}`}>TOTAL</Link>
+        {queueAccess && <Link to="/queue-insert">QUEUE</Link>}
       </div>
       {loading ? (
         <div className="loading-container">

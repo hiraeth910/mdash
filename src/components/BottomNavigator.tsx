@@ -1,4 +1,5 @@
 import React from "react";
+import { useQueueAccess } from "../utils/useQueueAccess";
 import { Link, useLocation } from "react-router-dom";
 import { useUserStore } from "../store/store";
 import { LogOut } from "lucide-react";
@@ -7,6 +8,7 @@ import { Modal } from "antd";
 const BottomNavigator: React.FC = () => {
   const { userRole, setUser } = useUserStore();
   const location = useLocation();
+  const queueAccess = useQueueAccess();
 
   const handleLogout = () => {
     Modal.confirm({
@@ -40,7 +42,7 @@ const BottomNavigator: React.FC = () => {
 
   if (userRole === "user") {
     return (
-      <div className="bottom-navigator">
+      <div className="bottom-navigator bottom-navigator--fit">
         <Link to="/userGames" className={`nav-item ${isActive("/userGames") ? "active" : ""}`}>
           Games
         </Link>
@@ -53,6 +55,11 @@ const BottomNavigator: React.FC = () => {
         <Link to="/data" className={`nav-item ${isActive("/data") ? "active" : ""}`}>
           Total
         </Link>
+        {queueAccess && (
+          <Link to="/queue-insert" className={`nav-item ${isActive("/queue-insert") ? "active" : ""}`}>
+            Queue
+          </Link>
+        )}
         <button onClick={handleLogout} className="nav-item logout-btn">
           <LogOut size={16} />
         </button>

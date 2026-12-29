@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { useQueueAccess } from "./utils/useQueueAccess";
 import React, { useEffect, useState, useRef } from "react";
 import { Table, Button, DatePicker, Grid, Select, Spin, message } from "antd";
 import { CloseOutlined, CopyOutlined, PaperClipOutlined } from "@ant-design/icons";
@@ -70,6 +71,7 @@ interface RequestBody {
 }
 
 const DataTables: React.FC = () => {
+  const queueAccess = useQueueAccess();
   const { gameid, gamename } = useParams<{ gameid: string; gamename: string }>();
   const { userRole, userId } = useUserStore();
   const navigate = useNavigate();
@@ -557,6 +559,7 @@ const snapToTens = (v: number, mode: "floor" | "nearest" | "ceil" = "floor") => 
           <Link to={"/insert"}>Insert</Link>
           <Link to={`/history/${gameid}/${gamename}`}>HISTORY</Link>
           <Link to={`/data/${gameid}/${gamename}`} className="active">TOTAL</Link>
+          {queueAccess && <Link to="/queue-insert">QUEUE</Link>}
         </div>
       ) : (
         <div className="header">

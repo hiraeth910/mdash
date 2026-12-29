@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useQueueAccess } from "./utils/useQueueAccess";
 import { Table, Modal, Select, message } from "antd";
 import { Link, useNavigate } from "react-router-dom";
 import { useUserStore } from "./store/store";
@@ -22,6 +23,7 @@ export interface IGroup {
 }
 
 const Games: React.FC = () => {
+  const queueAccess = useQueueAccess();
   const navigate = useNavigate();
   const { userId, userRole } = useUserStore(); // Get user details
 
@@ -157,6 +159,7 @@ const Games: React.FC = () => {
           HISTORY
         </Link>
         <Link to={`/data`}>TOTAL</Link>
+        {queueAccess && <Link to="/queue-insert">QUEUE</Link>}
       </div>
     <div style={{display:'flex',flexDirection:'row',justifyContent:'space-evenly'}}>
     <div className="usergames-table">
