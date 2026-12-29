@@ -115,7 +115,11 @@ const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments> }>
   const [groupid, setGroupid] = useState<number | null>(null);
 
   const add = async () => {
-    if (!name.trim() || !gameid || !groupid) return;
+    const missing = [!name.trim() && "the group name", !gameid && "a game", !groupid && "a group"].filter(Boolean).join(", ");
+    if (!gameid || !groupid || missing) {
+      message.warning(`Enter ${missing} first`);
+      return;
+    }
     if (await assignments.save(name.trim(), gameid, groupid)) setName("");
   };
 
@@ -127,7 +131,7 @@ const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments> }>
           options={assignments.games.map((g) => ({ value: g.gameid, label: g.gamename.trim() }))} />
         <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Group" value={groupid} onChange={setGroupid} style={{ minWidth: 180 }}
           options={assignments.groups.map((g) => ({ value: g.id, label: g.groupname }))} />
-        <Button type="primary" disabled={!name.trim() || !gameid || !groupid} onClick={add}>
+        <Button type="primary" onClick={add}>
           Add
         </Button>
       </div>
