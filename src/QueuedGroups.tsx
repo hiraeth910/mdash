@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Button, Input, Select, Table, message } from "antd";
+import { Button, Input, Popconfirm, Select, Table, message } from "antd";
 import { apiClient } from "./utils/api";
 import { useUserStore } from "./store/store";
 import { searchProps } from "./utils/selectSearch";
@@ -55,7 +55,18 @@ export function useAssignments() {
     }
   };
 
-  return { list, games, groups, save, remove };
+  // takes a WhatsApp name off this user's list altogether
+  const hide = async (source_group: string) => {
+    try {
+      await apiClient.put("/queued-groups", { source_group, hide: true });
+      await reload();
+      message.success("Removed");
+    } catch {
+      message.error("Failed to remove");
+    }
+  };
+
+  return { list, games, groups, save, remove, hide };
 }
 
 // games on one WhatsApp group must not overlap; a day starts at 1am
@@ -116,6 +127,11 @@ const Row: React.FC<RowProps> = ({ row, assignments, others, onDone }) => {
       </Button>
       {row.gameid !== null && <Button onClick={() => assignments.remove(row.source_group, row.gameid as number)}>Remove</Button>}
       {onDone && <Button onClick={onDone}>Cancel</Button>}
+      {row.gameid === null && !onDone && (
+        <Popconfirm title={`Remove "${row.source_group}" from your list?`} okText="Remove" onConfirm={() => assignments.hide(row.source_group)}>
+          <Button danger>Remove</Button>
+        </Popconfirm>
+      )}
       {times && (
         <span className="queued-times">
           {times.open} to {times.close}
