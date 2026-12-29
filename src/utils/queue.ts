@@ -109,6 +109,7 @@ export async function addQueued(item: {
   data: { number: string; typeid?: number; type: string; amount: number }[];
   gameid?: number;
   groupid?: number;
+  typ?: Typ;
 }[]) {
   const res = await apiClient.post<{ results: { id: number; ok: boolean; messageId?: number; error?: string }[] }>("/queued-messages/insert", { items: item });
   return res.data.results;

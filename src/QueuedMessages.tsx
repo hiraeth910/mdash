@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Button, DatePicker, Input, Popconfirm, Spin, Tabs, Tag, message } from "antd";
+import { Button, DatePicker, Input, Popconfirm, Segmented, Spin, Tabs, Tag, message } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import { addQueued, prepare, read, useBetTypes, useQueuedDay, type Typ } from "./utils/queue";
 import { useDocumentTitle } from "./utils/useDocumentTitle";
@@ -8,6 +8,7 @@ import QueuedGroups, { useAssignments } from "./QueuedGroups";
 
 interface Edit {
   text?: string;
+  typ?: Typ;
   error?: string;
 }
 
@@ -45,10 +46,12 @@ const QueuedMessages: React.FC = () => {
       items.map((item) => {
         const edit = edits[item.id] ?? {};
         const text = edit.text ?? item.edited_message ?? prepare(item.message);
-        const typ: Typ | null | undefined = assignments.typOf(item.source_group, item.received_at);
+        // from the time it was sent, unless chosen by hand
+        const timed = assignments.typOf(item.source_group, item.received_at);
+        const typ: Typ | null | undefined = edit.typ ?? timed;
         const target = assignments.target(item.source_group);
         const parsed = read(text, typ ?? "Open", types ?? []);
-        return { item, text, typ, target, error: edit.error, ...parsed, clean: parsed.clean && typ !== null };
+        return { item, text, typ, timed, target, error: edit.error, ...parsed, clean: parsed.clean && typ !== null };
       }),
     [items, edits, types, assignments.target, assignments.typOf]
   );
@@ -67,6 +70,7 @@ const QueuedMessages: React.FC = () => {
           batch.map((r) => ({
             id: r.item.id,
             message: r.text,
+            typ: r.typ ?? undefined,
             data: r.entries.map((e) => ({ number: e.number, typeid: e.typeid, type: e.type, amount: e.amount })),
           }))
         );
@@ -76,7 +80,7 @@ const QueuedMessages: React.FC = () => {
           if (result.ok) {
             added++;
             merge([{ ...row.item, status: "inserted", edited_message: row.text, inserted_message_id: result.messageId ?? null }]);
-            setEdits((e) => ({ ...e, [result.id]: {} }));
+            setEdits((e) => ({ ...e, [result.id]: { typ: row.typ ?? undefined } }));
           } else {
             failed++;
             setEdits((e) => ({ ...e, [result.id]: { ...e[result.id], error: result.error } }));
@@ -122,7 +126,7 @@ const QueuedMessages: React.FC = () => {
         <p className="queued-empty">No messages for this day yet.</p>
       ) : (
         rows.map((row) => {
-          const { item, text, typ, target, entries, issues, clean, error } = row;
+          const { item, text, typ, timed, target, entries, issues, clean, error } = row;
           const done = item.status !== "pending";
           return (
             <div key={item.id} className={`queued-card ${done ? "queued-card--done" : clean ? "" : "queued-card--error"}`}>
@@ -166,6 +170,12 @@ const QueuedMessages: React.FC = () => {
                     <strong>Total {entries.reduce((s, e) => s + e.amount, 0)}</strong>
                     {!done && (
                       <>
+                        {target && (
+                          <>
+                            {timed === null && <span className="queued-times">Sent after close</span>}
+                            <Segmented<Typ> size="small" options={["Open", "Close"]} value={typ ?? undefined} onChange={(v) => change(item.id, { typ: v })} />
+                          </>
+                        )}
                         <Button size="small" disabled={!clean || !target || sending} onClick={() => send([row])}>
                           Add
                         </Button>

@@ -50,7 +50,10 @@ const QueueInsert: React.FC = () => {
   // the game's timings decide, from when the message was sent
   const game = assignments.games.find((g) => g.gameid === gameid);
   const timed = selected && game ? typAt(game.gamedescription, selected.received_at) : undefined;
-  const typ: Typ = timed ?? "Open";
+  const [chosen, setChosen] = useState<Typ | null>(null);
+  useEffect(() => setChosen(null), [selectedId]);
+  const picked = chosen ?? timed;
+  const typ: Typ = picked ?? "Open";
   const parsed = useMemo(() => read(text, typ, types ?? []), [text, typ, types]);
   const issueMap = useMemo(() => {
     const map = new Map<string, LineIssueKind>();
@@ -74,6 +77,7 @@ const QueueInsert: React.FC = () => {
           message: text,
           gameid,
           groupid,
+          typ: picked ?? undefined,
           data: parsed.entries.map((e) => ({ number: e.number, typeid: e.typeid, type: e.type, amount: e.amount })),
         },
       ]);
@@ -129,7 +133,12 @@ const QueueInsert: React.FC = () => {
           options={assignments.games.map((g) => ({ value: g.gameid, label: g.gamename.trim() }))} />
         <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Group" value={groupid} onChange={setGroupid} disabled={done} style={{ minWidth: 130 }}
           options={assignments.groups.map((g) => ({ value: g.id, label: g.groupname }))} />
-        {timed !== undefined && <Tag color={timed === null ? "red" : "blue"}>{timed ?? "Closed"}</Tag>}
+        {timed !== undefined && !done && (
+              <>
+                <Segmented<Typ> options={["Open", "Close"]} value={picked ?? undefined} onChange={setChosen} />
+                {timed === null && <Tag color="red">Sent after close</Tag>}
+              </>
+            )}
           </div>
           <div className={`input-shell ${parsed.invalids.length > 0 ? "input-shell--error" : ""}`}>
             <InsertHistoryEditor value={text} onValueChange={(value) => setText(value)} issueMap={issueMap} onPasteImages={() => undefined} className="input-editor" disabled={!selected || done} />
@@ -149,7 +158,7 @@ const QueueInsert: React.FC = () => {
               Line {l.line + 1}: {l.reason}
             </div>
           ))}
-          <Button type="primary" onClick={save} loading={saving} disabled={!selected || done || !assigned || !timed || !parsed.clean || !gameid || !groupid}>
+          <Button type="primary" onClick={save} loading={saving} disabled={!selected || done || !assigned || !picked || !parsed.clean || !gameid || !groupid}>
             Save
           </Button>
         </div>
