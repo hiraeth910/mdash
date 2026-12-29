@@ -210,6 +210,16 @@ const QueueInsert: React.FC = () => {
 
   const lastSaved = server.key === `${date}|${source}` ? server.saved.find((c) => c.gameid === gameid && c.typ === typ) : undefined;
 
+  // the lines taken out last, so they can still be read and entered by hand
+  const [removed, setRemoved] = useState<{ key: string; lines: string[] }>({ key: "", lines: [] });
+  const badLines = useMemo(() => new Set([...parsed.invalids, ...parsed.ambigs].map((l) => l.line)), [parsed]);
+  const removeBadLines = () => {
+    if (!key) return;
+    const lines = draft.text.split(/\r?\n/);
+    setRemoved((r) => ({ key, lines: [...(r.key === key ? r.lines : []), ...lines.filter((_, i) => badLines.has(i))] }));
+    setText(lines.filter((_, i) => !badLines.has(i)).join("\n"));
+  };
+
   // why Update is greyed out
   const blocked = !source
     ? "Choose a WhatsApp group."
@@ -316,6 +326,23 @@ const QueueInsert: React.FC = () => {
           )}
           {lastSaved && <div className="queued-times">Last updated at {dayjs(lastSaved.saved_at).format("hh:mm A")}</div>}
           {issues.length > 0 && <div className="queued-card__issue">{issues.length} line{issues.length > 1 ? "s" : ""} to fix before updating:</div>}
+          {badLines.size > 0 && (
+            <Popconfirm
+              title={`Remove ${badLines.size} line${badLines.size > 1 ? "s" : ""} with errors?`}
+              description="They will not be added. Any good numbers on those lines go too."
+              okText="Remove"
+              onConfirm={removeBadLines}
+              getPopupContainer={() => document.body}
+            >
+              <Button danger>Remove error lines ({badLines.size})</Button>
+            </Popconfirm>
+          )}
+          {removed.key === key && removed.lines.length > 0 && (
+            <details className="queued-times">
+              <summary>Removed lines ({removed.lines.length})</summary>
+              <pre className="queue-removed">{removed.lines.join("\n")}</pre>
+            </details>
+          )}
           {issues.slice(0, 8).map((l, n) => (
             <div key={n} className="queued-card__issue">
               Line {l.line + 1} “{l.raw.trim()}”: {l.reason}
