@@ -104,7 +104,8 @@ const QueueInsert: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!source && assignments.list.length) setSource(assignments.list[0].source_group);
+    const own = assignments.list.find((a) => a.gameid !== null);
+    if (!source && own) setSource(own.source_group);
   }, [source, assignments.list]);
 
   // start on the game and half the clock is in
@@ -221,7 +222,7 @@ const QueueInsert: React.FC = () => {
       <div className="queued-toolbar">
         <h2>Queue Insert</h2>
         <Select {...searchProps} showSearch optionFilterProp="label" placeholder="WhatsApp group" value={source} onChange={setSource} style={{ minWidth: 240 }}
-          options={[...new Set(assignments.list.map((a) => a.source_group))].map((name) => ({ value: name, label: name }))} />
+          options={[...new Set(assignments.list.filter((a) => a.gameid !== null).map((a) => a.source_group))].map((name) => ({ value: name, label: name }))} />
         <DatePicker value={day} format="DD-MM-YYYY" allowClear={false} onChange={(d) => d && setDay(d)} disabledDate={(d) => d.isAfter(dayjs(businessDate()), "day")} />
         {assigned.length > 1 && (
           <Segmented<number> options={assigned.map((g) => ({ value: g.gameid, label: g.name.trim() }))} value={gameid ?? undefined} onChange={setGameid} />
@@ -234,7 +235,7 @@ const QueueInsert: React.FC = () => {
       </div>
       <p className="queued-times">
         {!source
-          ? "No messages yet."
+          ? "Assign a WhatsApp group under Group assignments to see its messages."
           : game && group
             ? `Saves to ${game.name.trim()} / ${group.groupname}${times ? ` · ${times.open} to ${times.close}` : ""}`
             : "This group has no game and group assigned, so its messages are not shown. Assign it under Group assignments."}
