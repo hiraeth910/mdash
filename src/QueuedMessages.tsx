@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Button, DatePicker, Input, Popconfirm, Select, Spin, Tabs, Tag, message } from "antd";
+import { Button, DatePicker, Input, Popconfirm, Spin, Tabs, Tag, message } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import { addQueued, prepare, read, useBetTypes, useQueuedDay, type Typ } from "./utils/queue";
 import { useDocumentTitle } from "./utils/useDocumentTitle";
@@ -8,7 +8,6 @@ import QueuedGroups, { useAssignments } from "./QueuedGroups";
 
 interface Edit {
   text?: string;
-  typ?: Typ;
   error?: string;
 }
 
@@ -17,7 +16,6 @@ const BATCH = 10;
 const QueuedMessages: React.FC = () => {
   useDocumentTitle("Queued messages");
   const [date, setDate] = useState<Dayjs>(dayjs());
-  const [defaultTyp, setDefaultTyp] = useState<Typ>("Open");
   const types = useBetTypes();
   const [edits, setEdits] = useState<Record<number, Edit>>({});
   const [sending, setSending] = useState(false);
@@ -47,11 +45,12 @@ const QueuedMessages: React.FC = () => {
       items.map((item) => {
         const edit = edits[item.id] ?? {};
         const text = edit.text ?? item.edited_message ?? prepare(item.message);
-        const typ = edit.typ ?? assignments.typOf(item.source_group) ?? defaultTyp;
+        const typ: Typ | null | undefined = assignments.typOf(item.source_group, item.received_at);
         const target = assignments.target(item.source_group);
-        return { item, text, typ, target, error: edit.error, ...read(text, typ, types ?? []) };
+        const parsed = read(text, typ ?? "Open", types ?? []);
+        return { item, text, typ, target, error: edit.error, ...parsed, clean: parsed.clean && typ !== null };
       }),
-    [items, edits, defaultTyp, types, assignments.target, assignments.typOf]
+    [items, edits, types, assignments.target, assignments.typOf]
   );
   const ready = rows.filter((r) => r.item.status === "pending" && r.clean && r.target);
 
@@ -77,7 +76,7 @@ const QueuedMessages: React.FC = () => {
           if (result.ok) {
             added++;
             merge([{ ...row.item, status: "inserted", edited_message: row.text, inserted_message_id: result.messageId ?? null }]);
-            setEdits((e) => ({ ...e, [result.id]: { typ: row.typ } }));
+            setEdits((e) => ({ ...e, [result.id]: {} }));
           } else {
             failed++;
             setEdits((e) => ({ ...e, [result.id]: { ...e[result.id], error: result.error } }));
@@ -101,7 +100,6 @@ const QueuedMessages: React.FC = () => {
         {tab === "messages" && (
           <>
         <DatePicker value={date} format="DD-MM-YYYY" allowClear={false} onChange={(d) => d && setDate(d)} disabledDate={(d) => d.isAfter(dayjs(), "day")} />
-        <Select<Typ> value={defaultTyp} onChange={setDefaultTyp} options={[{ value: "Open", label: "Open" }, { value: "Close", label: "Close" }]} style={{ width: 100 }} />
         <Popconfirm
           title={`Add ${ready.length} clean message${ready.length === 1 ? "" : "s"}?`}
           description="Messages with errors are left out."
@@ -133,7 +131,7 @@ const QueuedMessages: React.FC = () => {
                   {dayjs(item.received_at).format("hh:mm:ss A")}
                   {item.source_group && ` · ${item.source_group}`}
                   {item.sender && ` · ${item.sender}`}
-                  {target ? <strong> → {target}</strong> : !done && item.source_group && <Button type="link" size="small" onClick={() => setTab("groups")}>Assign group</Button>}
+                  {target ? <strong> → {target}{typ ? ` · ${typ}` : ""}</strong> : !done && item.source_group && <Button type="link" size="small" onClick={() => setTab("groups")}>Assign group</Button>}
                 </span>
                 {item.status === "inserted" ? (
                   <Tag color="green">Added · #{item.inserted_message_id}</Tag>
@@ -142,7 +140,7 @@ const QueuedMessages: React.FC = () => {
                 ) : clean ? (
                   <Tag color="blue">Ready</Tag>
                 ) : (
-                  <Tag color="red">{entries.length === 0 && issues.length === 0 ? "No entries" : "Needs fixing"}</Tag>
+                  <Tag color="red">{typ === null ? "Closed" : entries.length === 0 && issues.length === 0 ? "No entries" : "Needs fixing"}</Tag>
                 )}
               </div>
               <div className="queued-card__body">
@@ -168,7 +166,6 @@ const QueuedMessages: React.FC = () => {
                     <strong>Total {entries.reduce((s, e) => s + e.amount, 0)}</strong>
                     {!done && (
                       <>
-                        <Select<Typ> size="small" value={typ} onChange={(v) => change(item.id, { typ: v })} options={[{ value: "Open", label: "Open" }, { value: "Close", label: "Close" }]} style={{ width: 90 }} />
                         <Button size="small" disabled={!clean || !target || sending} onClick={() => send([row])}>
                           Add
                         </Button>

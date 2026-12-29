@@ -6,6 +6,23 @@ import { fillWithNextValue } from "./helpter";
 
 export type Typ = "Open" | "Close";
 
+// A game's description holds its two times, e.g. "13:30-14:30" (IST). Before the first a message
+// is Open, before the second Close, after that the game is closed (null). Mirrors the server.
+export const gameTimes = (description?: string) => {
+  const m = String(description || "").match(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/);
+  return m ? { open: `${m[1]}:${m[2]}`, close: `${m[3]}:${m[4]}` } : null;
+};
+
+export const typAt = (description: string | undefined, sentAt: string): Typ | null => {
+  const times = gameTimes(description);
+  if (!times) return null;
+  const minutes = (t: string) => Number(t.split(":")[0]) * 60 + Number(t.split(":")[1]);
+  const ist = new Date(new Date(sentAt).getTime() + 330 * 60000);
+  const minute = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  if (minute < minutes(times.open)) return "Open";
+  return minute < minutes(times.close) ? "Close" : null;
+};
+
 export interface Queued {
   id: number;
   message: string;

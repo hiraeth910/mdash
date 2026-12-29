@@ -3,7 +3,7 @@ import { Button, DatePicker, Segmented, Select, Spin, Tag, message } from "antd"
 import dayjs, { type Dayjs } from "dayjs";
 import InsertHistoryEditor, { type LineIssueKind } from "./InsertHistoryEditor";
 import { useAssignments } from "./QueuedGroups";
-import { addQueued, prepare, read, useBetTypes, useQueuedDay, type Queued, type Typ } from "./utils/queue";
+import { addQueued, prepare, read, useBetTypes, typAt, useQueuedDay, type Queued, type Typ } from "./utils/queue";
 import { mappingFor } from "./utils/betParser";
 import { searchProps } from "./utils/selectSearch";
 import { useDocumentTitle } from "./utils/useDocumentTitle";
@@ -21,7 +21,6 @@ const QueueInsert: React.FC = () => {
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [text, setText] = useState("");
-  const [typ, setTyp] = useState<Typ>("Open");
   const [gameid, setGameid] = useState<number | null>(null);
   const [groupid, setGroupid] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -41,7 +40,6 @@ const QueueInsert: React.FC = () => {
     setSelectedId(item?.id ?? null);
     setText(item ? item.edited_message ?? prepare(item.message) : "");
     const found = assignments.list.find((a) => a.source_group === item?.source_group);
-    setTyp(found?.typ ?? "Open");
     setGameid(found?.gameid ?? null);
     setGroupid(found?.groupid ?? null);
   };
@@ -49,6 +47,10 @@ const QueueInsert: React.FC = () => {
   // a changed day or filter closes the message that may no longer be listed
   useEffect(() => open(null), [date, gameFilter, groupFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the game's timings decide, from when the message was sent
+  const game = assignments.games.find((g) => g.gameid === gameid);
+  const timed = selected && game ? typAt(game.gamedescription, selected.received_at) : undefined;
+  const typ: Typ = timed ?? "Open";
   const parsed = useMemo(() => read(text, typ, types ?? []), [text, typ, types]);
   const issueMap = useMemo(() => {
     const map = new Map<string, LineIssueKind>();
@@ -127,7 +129,7 @@ const QueueInsert: React.FC = () => {
           options={assignments.games.map((g) => ({ value: g.gameid, label: g.gamename.trim() }))} />
         <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Group" value={groupid} onChange={setGroupid} disabled={done} style={{ minWidth: 130 }}
           options={assignments.groups.map((g) => ({ value: g.id, label: g.groupname }))} />
-        <Select<Typ> value={typ} onChange={setTyp} disabled={done} style={{ width: 100 }} options={[{ value: "Open", label: "Open" }, { value: "Close", label: "Close" }]} />
+        {timed !== undefined && <Tag color={timed === null ? "red" : "blue"}>{timed ?? "Closed"}</Tag>}
           </div>
           <div className={`input-shell ${parsed.invalids.length > 0 ? "input-shell--error" : ""}`}>
             <InsertHistoryEditor value={text} onValueChange={(value) => setText(value)} issueMap={issueMap} onPasteImages={() => undefined} className="input-editor" disabled={!selected || done} />
@@ -147,7 +149,7 @@ const QueueInsert: React.FC = () => {
               Line {l.line + 1}: {l.reason}
             </div>
           ))}
-          <Button type="primary" onClick={save} loading={saving} disabled={!selected || done || !assigned || !parsed.clean || !gameid || !groupid}>
+          <Button type="primary" onClick={save} loading={saving} disabled={!selected || done || !assigned || !timed || !parsed.clean || !gameid || !groupid}>
             Save
           </Button>
         </div>
