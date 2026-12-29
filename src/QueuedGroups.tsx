@@ -44,9 +44,11 @@ export function useAssignments() {
     [list, games, groups]
   );
 
-  const save = async (source_group: string, gameid: number | null, groupid: number | null) => {
+  // previous: the name being replaced, when the group name itself was edited
+  const save = async (source_group: string, gameid: number | null, groupid: number | null, previous?: string) => {
     try {
       await apiClient.put("/queued-groups", { source_group, gameid, groupid });
+      if (previous && previous !== source_group) await apiClient.put("/queued-groups", { source_group: previous, gameid: null, groupid: null });
       await reload();
       message.success("Saved");
     } catch {
@@ -57,7 +59,8 @@ export function useAssignments() {
   return { list, games, groups, target, save };
 }
 
-const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignments> }> = ({ row, assignments }) => {
+const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignments>; onRemove: (name: string) => void }> = ({ row, assignments, onRemove }) => {
+  const [name, setName] = useState(row.source_group);
   const [gameid, setGameid] = useState(row.gameid);
   const [groupid, setGroupid] = useState(row.groupid);
   useEffect(() => {
@@ -65,13 +68,22 @@ const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignm
     setGroupid(row.groupid);
   }, [row.gameid, row.groupid]);
 
+  const next = name.trim();
+  const unchanged = next === row.source_group && gameid === row.gameid && groupid === row.groupid;
+  const save = async () => {
+    if (!gameid || !groupid) return;
+    await assignments.save(next, gameid, groupid, row.gameid ? row.source_group : undefined);
+    if (next !== row.source_group) onRemove(row.source_group);
+  };
+
   return (
     <div className="queued-assign">
+      <Input value={name} onChange={(e) => setName(e.target.value)} aria-label="Group name" style={{ width: 200 }} />
       <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Game" value={gameid} onChange={setGameid} style={{ minWidth: 180 }}
         options={assignments.games.map((g) => ({ value: g.gameid, label: g.gamename.trim() }))} />
       <Select {...searchProps} showSearch optionFilterProp="label" placeholder="Group" value={groupid} onChange={setGroupid} style={{ minWidth: 180 }}
         options={assignments.groups.map((g) => ({ value: g.id, label: g.groupname }))} />
-      <Button type="primary" disabled={!gameid || !groupid || (gameid === row.gameid && groupid === row.groupid)} onClick={() => assignments.save(row.source_group, gameid, groupid)}>
+      <Button type="primary" disabled={!next || !gameid || !groupid || unchanged} onClick={save}>
         Save
       </Button>
       {row.gameid && <Button onClick={() => assignments.save(row.source_group, null, null)}>Clear</Button>}
@@ -107,9 +119,8 @@ const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments> }>
         dataSource={[...assignments.list, ...extra]}
         locale={{ emptyText: "No group names yet" }}
         columns={[
-          { title: "Group name", dataIndex: "source_group" },
+          { title: "Group name, game and group", render: (_, row) => <Row row={row} assignments={assignments} onRemove={(n) => setAdded((a) => a.filter((x) => x !== n))} /> },
           { title: "Messages", dataIndex: "messages", width: 90, align: "right" },
-          { title: "Goes to", render: (_, row) => <Row row={row} assignments={assignments} /> },
         ]}
       />
     </>
