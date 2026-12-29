@@ -69,6 +69,13 @@ const DP_PANA: Record<string, string> = {
   "9": "117.144.199.225.388.559.577.667.900",
 };
 const TP_PANA = "000.111.222.333.444.555.666.777.888.999";
+// Every pana (single, double and triple) whose digits add up to the given single.
+const ALL_PANA: Record<string, string> = Object.fromEntries(
+  Object.keys(SP_PANA).map((digit) => {
+    const triples = TP_PANA.split(".").filter((n) => (Number(n[0]) * 3) % 10 === Number(digit));
+    return [digit, [SP_PANA[digit], DP_PANA[digit], ...triples].join(".")];
+  })
+);
 
 const InsertHistory: React.FC<{ dummy?: boolean }> = ({ dummy = false }) => {
   const { gameid, gamename, groupid, typ } = useParams<{
@@ -398,6 +405,7 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
   // Each dropdown stays open after a click instead of closing, so several digits/numbers can be
   // inserted one after another without reopening it every time; it only closes on an outside
   // click, Escape, or the toggle button itself.
+  const [panaOpen, setPanaOpen] = useState(false);
   const [spOpen, setSpOpen] = useState(false);
   const [dpOpen, setDpOpen] = useState(false);
   const [tpOpen, setTpOpen] = useState(false);
@@ -732,6 +740,16 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
           </Button>
 
           <div className="pana-quick-row">
+            <Dropdown
+              menu={digitMenu(ALL_PANA, setPanaOpen)}
+              trigger={["click"]}
+              open={panaOpen && !dayLocked}
+              onOpenChange={setPanaOpen}
+              getPopupContainer={() => document.body}
+              disabled={dayLocked}
+            >
+              <Button className="btn-ghost btn-responsive" disabled={dayLocked}>Pana ▾</Button>
+            </Dropdown>
             <Dropdown
               menu={digitMenu(SP_PANA, setSpOpen)}
               trigger={["click"]}
