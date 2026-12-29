@@ -50,7 +50,8 @@ const storeDraft = (key: string, draft: Draft) => {
   }
 };
 
-const join = (a: string, b: string) => (a.trim() ? `${a.replace(/\n+$/, "")}\n${b}` : b);
+// only ever adds after what is there, so edits and the cursor are left alone
+const join = (a: string, b: string) => (a.trim() ? `${a}${a.endsWith("\n") ? "" : "\n"}${b}` : b);
 const clean = (text: string) =>
   text
     .split(/\r?\n/)
