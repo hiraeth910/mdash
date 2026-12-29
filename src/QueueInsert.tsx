@@ -5,7 +5,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import InsertHistoryEditor, { type LineIssueKind } from "./InsertHistoryEditor";
 import { useAssignments } from "./QueuedGroups";
 import { apiClient } from "./utils/api";
-import { businessDate, gameTimes, typOfMessage, type Typ } from "./utils/queue";
+import { businessDate, gameTimes, slotOf, type Typ } from "./utils/queue";
 import { HEADER_RE, mappingFor, parseBets, type BetType } from "./utils/betParser";
 import { searchProps } from "./utils/selectSearch";
 import { useDocumentTitle } from "./utils/useDocumentTitle";
@@ -65,15 +65,30 @@ const QueueInsert: React.FC = () => {
   const [day, setDay] = useState<Dayjs>(() => dayjs(businessDate()));
   const date = day.format("YYYY-MM-DD");
   const [server, setServer] = useState<{ key: string; entries: Entry[] }>({ key: "", entries: [] });
-  const key = source ? `${date}|${typ}|${source}` : null;
+  const [gameid, setGameid] = useState<number | null>(null);
+  const key = source && gameid ? `${date}|${gameid}|${typ}|${source}` : null;
 
   const [state, setState] = useState<{ key: string | null; draft: Draft; waiting: number }>({ key: null, draft: EMPTY, waiting: 0 });
   const draft = state.key === key ? state.draft : EMPTY;
 
-  const found = assignments.list.find((a) => a.source_group === source);
-  const game = assignments.games.find((g) => g.gameid === found?.gameid);
-  const group = assignments.groups.find((g) => g.id === found?.groupid);
-  const description = game?.gamedescription;
+  // this group's games, earliest first
+  const assigned = useMemo(
+    () =>
+      assignments.list
+        .filter((a) => a.source_group === source && a.gameid !== null)
+        .flatMap((a) => {
+          const g = assignments.games.find((x) => x.gameid === a.gameid);
+          return g ? [{ gameid: g.gameid, name: g.gamename, description: g.gamedescription, groupid: a.groupid }] : [];
+        })
+        .sort((a, b) => String(a.description).localeCompare(String(b.description))),
+    [assignments.list, assignments.games, source]
+  );
+  const games = useRef(assigned);
+  games.current = assigned;
+  const gamesKey = assigned.map((g) => `${g.gameid}:${g.description}`).join(",");
+  const game = assigned.find((g) => g.gameid === gameid);
+  const group = assignments.groups.find((g) => g.id === game?.groupid);
+  const description = game?.description;
 
   useEffect(() => {
     apiClient
@@ -86,10 +101,12 @@ const QueueInsert: React.FC = () => {
     if (!source && assignments.list.length) setSource(assignments.list[0].source_group);
   }, [source, assignments.list]);
 
-  // start on whichever half the clock is in
+  // start on the game and half the clock is in
   useEffect(() => {
-    if (description) setTyp(typOfMessage(description, new Date().toISOString()));
-  }, [source, description]);
+    const now = slotOf(games.current, new Date().toISOString());
+    setGameid(now?.gameid ?? null);
+    if (now) setTyp(now.typ);
+  }, [source, gamesKey]);
 
   useEffect(() => {
     setState({ key, draft: key ? loadDraft(key) : EMPTY, waiting: 0 });
@@ -100,7 +117,7 @@ const QueueInsert: React.FC = () => {
 
   const pull = useCallback(async () => {
     // without the game times a message cannot be put in Open or Close
-    if (!key || !source || !description) return;
+    if (!key || !source || !gamesKey) return;
     const { data } = await apiClient.get<{ entries: Entry[] }>("/queue-doc", { params: { date, group: source } });
     setServer({ key: `${date}|${source}`, entries: data.entries });
     setState((s) => {
@@ -110,12 +127,16 @@ const QueueInsert: React.FC = () => {
       // part of the box was saved on another screen, or expired: start again from what is left
       if (next.ids.some((id) => !waitingIds.has(id))) next = EMPTY;
       const have = new Set(next.ids);
-      const fresh = data.entries.filter((e) => !have.has(e.id) && typOfMessage(description, e.at) === typ);
+      const mine = (at: string) => {
+        const slot = slotOf(games.current, at);
+        return slot?.gameid === gameid && slot.typ === typ;
+      };
+      const fresh = data.entries.filter((e) => !have.has(e.id) && mine(e.at));
       if (pausedRef.current || fresh.length === 0) return next === s.draft && s.waiting === fresh.length ? s : { ...s, draft: next, waiting: fresh.length };
       next = { text: fresh.reduce((text, e) => join(text, clean(e.text)), next.text), ids: [...next.ids, ...fresh.map((e) => e.id)] };
       return { ...s, draft: next, waiting: 0 };
     });
-  }, [key, source, date, typ, description]);
+  }, [key, source, date, typ, gameid, gamesKey]);
 
   useEffect(() => {
     if (state.key !== key) return;
@@ -146,13 +167,19 @@ const QueueInsert: React.FC = () => {
   // the total of everything not yet saved, for each half
   const totals = useMemo(() => {
     const result: Record<Typ, number> = { Open: 0, Close: 0 };
-    if (server.key !== `${date}|${source}` || !description) return result;
+    if (server.key !== `${date}|${source}`) return result;
     (["Open", "Close"] as Typ[]).forEach((t) => {
-      const text = server.entries.filter((e) => typOfMessage(description, e.at) === t).map((e) => clean(e.text)).join("\n");
+      const text = server.entries
+        .filter((e) => {
+          const slot = slotOf(games.current, e.at);
+          return slot?.gameid === gameid && slot.typ === t;
+        })
+        .map((e) => clean(e.text))
+        .join("\n");
       result[t] = Object.values(parseBets(text, { typ: t, types }).grouped).flat().reduce((sum, e) => sum + e.amount, 0);
     });
     return result;
-  }, [server, date, source, description, types]);
+  }, [server, date, source, gameid, gamesKey, types]);
 
   const save = async () => {
     if (!key || !source || draft.ids.length === 0) return;
@@ -162,6 +189,7 @@ const QueueInsert: React.FC = () => {
       await apiClient.post("/queue-doc/save", {
         date,
         group: source,
+        gameid,
         ids: sent.ids,
         message: sent.text,
         data: entries.map((e) => ({ number: e.number, typeid: e.typeid, type: e.type, amount: e.amount })),
@@ -184,8 +212,11 @@ const QueueInsert: React.FC = () => {
       <div className="queued-toolbar">
         <h2>Queue Insert</h2>
         <Select {...searchProps} showSearch optionFilterProp="label" placeholder="WhatsApp group" value={source} onChange={setSource} style={{ minWidth: 240 }}
-          options={assignments.list.map((a) => ({ value: a.source_group, label: a.source_group }))} />
+          options={[...new Set(assignments.list.map((a) => a.source_group))].map((name) => ({ value: name, label: name }))} />
         <DatePicker value={day} format="DD-MM-YYYY" allowClear={false} onChange={(d) => d && setDay(d)} disabledDate={(d) => d.isAfter(dayjs(businessDate()), "day")} />
+        {assigned.length > 1 && (
+          <Segmented<number> options={assigned.map((g) => ({ value: g.gameid, label: g.name.trim() }))} value={gameid ?? undefined} onChange={setGameid} />
+        )}
         <Segmented<Typ> options={(["Open", "Close"] as Typ[]).map((t) => ({ value: t, label: `${t} · ${number.format(totals[t])}` }))} value={typ} onChange={setTyp} />
         <Button type={paused ? "primary" : "default"} icon={paused ? <CaretRightOutlined /> : <PauseOutlined />} onClick={() => setPaused((p) => !p)} disabled={!source}>
           {paused ? "Resume" : "Pause"}
@@ -196,7 +227,7 @@ const QueueInsert: React.FC = () => {
         {!source
           ? "No messages yet."
           : game && group
-            ? `Saves to ${game.gamename.trim()} / ${group.groupname}${times ? ` · Open before ${times.open}, Close from then on` : ""}`
+            ? `Saves to ${game.name.trim()} / ${group.groupname}${times ? ` · ${times.open} to ${times.close}` : ""}`
             : "This group has no game and group assigned, so its messages are not shown. Assign it under Group assignments."}
       </p>
 

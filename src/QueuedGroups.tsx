@@ -33,11 +33,10 @@ export function useAssignments() {
     return () => window.clearInterval(timer);
   }, [reload, userId]);
 
-  // previous: the name being replaced, when the group name itself was edited
-  const save = async (source_group: string, gameid: number | null, groupid: number | null, previous?: string) => {
+  // previous: the assignment being edited
+  const save = async (source_group: string, gameid: number, groupid: number, previous?: { source_group: string; gameid: number }) => {
     try {
-      await apiClient.put("/queued-groups", { source_group, gameid, groupid });
-      if (previous && previous !== source_group) await apiClient.put("/queued-groups", { source_group: previous, gameid: null, groupid: null });
+      await apiClient.put("/queued-groups", { source_group, gameid, groupid, replace: previous });
       await reload();
       message.success("Saved");
       return true;
@@ -47,7 +46,16 @@ export function useAssignments() {
     }
   };
 
-  return { list, games, groups, save };
+  const remove = async (source_group: string, gameid: number) => {
+    try {
+      await apiClient.put("/queued-groups", { source_group, gameid, remove: true });
+      await reload();
+    } catch {
+      message.error("Failed to remove");
+    }
+  };
+
+  return { list, games, groups, save, remove };
 }
 
 const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignments> }> = ({ row, assignments }) => {
@@ -64,7 +72,7 @@ const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignm
   const unchanged = next === row.source_group && gameid === row.gameid && groupid === row.groupid;
   const save = async () => {
     if (!gameid || !groupid) return;
-    await assignments.save(next, gameid, groupid, row.gameid ? row.source_group : undefined);
+    await assignments.save(next, gameid, groupid, row.gameid ? { source_group: row.source_group, gameid: row.gameid } : undefined);
   };
 
   return (
@@ -77,10 +85,10 @@ const Row: React.FC<{ row: Assignment; assignments: ReturnType<typeof useAssignm
       <Button type="primary" disabled={!next || !gameid || !groupid || unchanged} onClick={save}>
         Save
       </Button>
-      {row.gameid && <Button onClick={() => assignments.save(row.source_group, null, null)}>Clear</Button>}
+      {row.gameid !== null && <Button onClick={() => assignments.remove(row.source_group, row.gameid as number)}>Remove</Button>}
       {times && (
         <span className="queued-times">
-          Open before {times.open}, Close from then on
+          {times.open} to {times.close}
         </span>
       )}
     </div>
@@ -117,7 +125,7 @@ const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments> }>
         size="small"
         pagination={false}
         scroll={{ x: true }}
-        rowKey="source_group"
+        rowKey={(row) => `${row.source_group}|${row.gameid}`}
         dataSource={assignments.list}
         locale={{ emptyText: "No group names yet" }}
         columns={[
