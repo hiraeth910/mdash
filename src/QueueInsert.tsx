@@ -205,10 +205,10 @@ const QueueInsert: React.FC = () => {
       // keep whatever arrived while saving
       const gone = new Set(sent.ids);
       setState((s) => (s.key === key ? { ...s, draft: { text: s.draft.text.slice(sent.text.length).replace(/^\n+/, ""), ids: s.draft.ids.filter((id) => !gone.has(id)) } } : s));
-      message.success("Saved");
+      message.success("Updated");
     } catch (error) {
       const response = (error as { response?: { status?: number; data?: { message?: string } } }).response;
-      message.error(response?.data?.message || "Failed to save");
+      message.error(response?.data?.message || "Failed to update");
       if (response?.status === 409) setState((s) => (s.key === key ? { ...s, draft: EMPTY } : s));
     }
     await pull().catch(() => undefined);
@@ -250,15 +250,15 @@ const QueueInsert: React.FC = () => {
             <small>{entries.length} entries</small>
           </div>
           <Button type="primary" onClick={save} loading={saving} disabled={!game || !group || draft.ids.length === 0 || entries.length === 0 || issues.length > 0}>
-            Save
+            Update
           </Button>
           {draft.ids.length > 0 && (
             <div className="queued-times">
-              Save adds the bets shown here and marks the {draft.ids.length} message{draft.ids.length > 1 ? "s" : ""} in this box as saved, including any lines you took out.
+              Update adds the bets shown here and marks the {draft.ids.length} message{draft.ids.length > 1 ? "s" : ""} in this box as saved, including any lines you took out.
             </div>
           )}
-          {lastSaved && <div className="queued-times">Last saved at {dayjs(lastSaved.saved_at).format("hh:mm A")}</div>}
-          {issues.length > 0 && <div className="queued-card__issue">{issues.length} line{issues.length > 1 ? "s" : ""} to fix before saving:</div>}
+          {lastSaved && <div className="queued-times">Last updated at {dayjs(lastSaved.saved_at).format("hh:mm A")}</div>}
+          {issues.length > 0 && <div className="queued-card__issue">{issues.length} line{issues.length > 1 ? "s" : ""} to fix before updating:</div>}
           {issues.slice(0, 8).map((l, n) => (
             <div key={n} className="queued-card__issue">
               Line {l.line + 1} “{l.raw.trim()}”: {l.reason}
