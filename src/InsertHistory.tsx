@@ -19,6 +19,7 @@ import { compressForUpload } from "./utils/imageCompress";
 import { ocrBetPairs } from "./utils/ocr";
 import { searchProps } from "./utils/selectSearch";
 import InsertHistoryEditor, { LineIssueKind } from "./InsertHistoryEditor";
+import { useQueueAccess } from "./utils/useQueueAccess";
 import type { EditorView } from "@codemirror/view";
 
 interface GameMessage {
@@ -78,6 +79,7 @@ const ALL_PANA: Record<string, string> = Object.fromEntries(
 );
 
 const InsertHistory: React.FC<{ dummy?: boolean }> = ({ dummy = false }) => {
+  const queueAccess = useQueueAccess();
   const { gameid, gamename, groupid, typ } = useParams<{
     gameid: string;
     gamename: string;
@@ -614,6 +616,7 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
           </Link>
           <Link to={`/history/${gameid}/${gamename}`}>HISTORY</Link>
           <Link to={`/data/${gameid}/${gamename}`}>TOTAL</Link>
+          {queueAccess && <Link to="/queue-insert">QUEUE</Link>}
         </div>
       )}
 

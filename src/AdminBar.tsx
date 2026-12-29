@@ -8,6 +8,7 @@ import { Link, useNavigate } from "react-router-dom";
 import CalculatorButton from "./Calculator";
 import LiveClock from "./LiveClock";
 import { FileTextOutlined } from "@ant-design/icons";
+import { useQueueAccess } from "./utils/useQueueAccess";
 
 // Shown at the top of every page: who is logged in, and a Recalculate button for all of that
 // account's groups (the platform admin's covers every admin's groups, a user's only their own).
@@ -21,17 +22,7 @@ const AdminBar: React.FC = () => {
   const [percent, setPercent] = useState(0);
   const isSuper = userRole === "superadmin";
   const isUser = userRole === "user";
-  const [queueAccess, setQueueAccess] = useState(false);
-
-  // the server decides by account id who may see the message queue
-  useEffect(() => {
-    setQueueAccess(false);
-    if (!isUser) return;
-    apiClient
-      .get<{ allowed: boolean }>("/queue-access")
-      .then((res) => setQueueAccess(res.data.allowed))
-      .catch(() => undefined);
-  }, [isUser, userId]);
+  const queueAccess = useQueueAccess();
 
   // A login from before the name was remembered: look it up once.
   useEffect(() => {
