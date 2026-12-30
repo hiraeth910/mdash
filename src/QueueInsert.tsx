@@ -34,26 +34,17 @@ const EMPTY: Draft = { text: "", ids: [] };
 type Kind = "Messages" | "Images";
 // the server stores a picture's bets between these marker lines
 const kindOf = (e: Entry): Kind => (/^====== image(-\d+)? ======/.test(e.text) ? "Images" : "Messages");
-const PREFIX = "queue-box2:"; // a new name drops any box saved before
-
-// Kept in this browser so a reload does not lose edits; dropped after a day.
-const loadDraft = (key: string): Draft => {
-  try {
-    return { ...EMPTY, ...JSON.parse(localStorage.getItem(PREFIX + key) || "{}") };
-  } catch {
-    return EMPTY;
-  }
-};
-const storeDraft = (key: string, draft: Draft) => {
-  try {
-    Object.keys(localStorage)
-      .filter((k) => k.startsWith(PREFIX) && !k.startsWith(PREFIX + businessDate()))
-      .forEach((k) => localStorage.removeItem(k));
-    localStorage.setItem(PREFIX + key, JSON.stringify(draft));
-  } catch {
-    // private window or full storage: the draft just is not kept
-  }
-};
+// Boxes are held in memory only: switching tabs or pages keeps your edits, but a reload rebuilds each
+// box from the server. Only Update counts as done, never merely having been shown.
+const drafts = new Map<string, Draft>();
+try {
+  // boxes an older version kept in the browser
+  Object.keys(localStorage)
+    .filter((k) => k.startsWith("queue-box"))
+    .forEach((k) => localStorage.removeItem(k));
+} catch {
+  // private window: nothing was kept
+}
 
 // only ever adds after what is there, so edits and the cursor are left alone
 const LAST = "queue-last";
@@ -141,8 +132,8 @@ const QueueInsert: React.FC = () => {
   }, [source, gameid, typ]);
 
   useEffect(() => {
-    setState({ key, draft: key ? loadDraft(key) : EMPTY, waiting: 0 });
-  }, [key]);
+    setState({ key, draft: (key && drafts.get(`${userId}|${key}`)) || EMPTY, waiting: 0 });
+  }, [key, userId]);
 
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
@@ -179,8 +170,8 @@ const QueueInsert: React.FC = () => {
   }, [pull, paused, state.key, key]);
 
   useEffect(() => {
-    if (state.key) storeDraft(state.key, state.draft);
-  }, [state.key, state.draft]);
+    if (state.key) drafts.set(`${userId}|${state.key}`, state.draft);
+  }, [state.key, state.draft, userId]);
 
   // only the box it was typed in may change
   const setText = (text: string) => setState((s) => (s.key === key ? { ...s, draft: { ...s.draft, text } } : s));
