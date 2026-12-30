@@ -42,6 +42,8 @@ export function mappingFor(length: number, typ: string, types: BetType[]) {
 
 export function parseBets(input: string, options: { typ: string; types: BetType[]; cutPercent?: number }): ParseResult {
   const { typ, types } = options;
+  // picture markers ("====== image-3 ======") are only dividers, their number is not a bet
+  input = input.replace(/^[ \t]*=+[ \t]*image(-\d+)?[ \t]*=+[ \t]*$/gim, "======");
   const getMapping = (length: number) => mappingFor(length, typ, types);
 
   const isValidNumber = (num: string) => {

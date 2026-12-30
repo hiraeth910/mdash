@@ -33,7 +33,7 @@ interface Draft {
 const EMPTY: Draft = { text: "", ids: [] };
 type Kind = "Messages" | "Images";
 // the server stores a picture's bets between these marker lines
-const kindOf = (e: Entry): Kind => (e.text.startsWith("====== image ======") ? "Images" : "Messages");
+const kindOf = (e: Entry): Kind => (/^====== image(-\d+)? ======/.test(e.text) ? "Images" : "Messages");
 const PREFIX = "queue-box2:"; // a new name drops any box saved before
 
 // Kept in this browser so a reload does not lose edits; dropped after a day.
