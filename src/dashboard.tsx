@@ -525,6 +525,15 @@ const Dashboard: React.FC = () => {
               setLdPercent(null);
             }}
           />
+          <Button
+            onClick={() => {
+              setSelectedDate(dayjs().subtract(1, "day").format("YYYY-MM-DD"));
+              setOldAmount(null);
+              setLdPercent(null);
+            }}
+          >
+            Yesterday
+          </Button>
           {isMobile ? (
             <Button onClick={() => setModalVisible(true)}>{grpname || "Select Group"}</Button>
           ) : (

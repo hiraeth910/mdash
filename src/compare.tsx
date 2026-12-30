@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { DatePicker, message } from "antd";
+import { Button, DatePicker, message } from "antd";
 import dayjs from "dayjs";
 import { Link } from "react-router-dom";
 import { apiClient } from "./utils/api";
@@ -57,6 +57,7 @@ const Compare: React.FC = () => {
         <h2>Compare groups</h2>
         <div className="inputs-row" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <DatePicker value={dayjs(date)} format="DD-MM-YYYY" onChange={(d) => setDate(d?.format("YYYY-MM-DD") || date)} />
+          <Button onClick={() => setDate(dayjs().subtract(1, "day").format("YYYY-MM-DD"))}>Yesterday</Button>
         </div>
       </div>
 
