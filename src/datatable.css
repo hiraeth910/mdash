@@ -1642,4 +1642,14 @@ body.drag-selecting,
 .data-page .mobile-card.search-hit .ant-btn * { color: inherit; }
 /* a phone lists every entry, so those off screen are not laid out until scrolled to */
 .data-page .mobile-card { content-visibility: auto; contain-intrinsic-size: auto 210px; }
-.history-found { align-self: center; color: var(--color-warning); font-weight: 600; }
+/* the match the arrows are on stands out from the others */
+.data-page .search-current > td,
+.data-page .search-current > .ant-table-cell,
+.data-page .mobile-card.search-current { background-color: #fb923c !important; }
+/* the match the arrows are on stands out from the others */
+.data-page .search-current > td,
+.data-page .search-current > .ant-table-cell,
+.data-page .mobile-card.search-current { background-color: #fb923c !important; }
+.history-findbar { position: sticky; top: 0; z-index: 20; background: var(--color-surface); padding: 8px; border-radius: 10px; }
+/* the find box stays put while the arrows jump around the page */
+.find-float { position: fixed; top: 64px; right: 16px; z-index: 900; padding: 8px 12px; border-radius: 10px; background: var(--color-surface); border: 1px solid var(--color-warning); box-shadow: var(--shadow-soft); }

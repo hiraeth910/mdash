@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useQueueAccess } from "./utils/useQueueAccess";
+import FindNav from "./components/FindNav";
 import { Table, Button, Modal, Input, Select, message, Spin, DatePicker, Checkbox, Grid, Segmented, type GetRef } from "antd";
 import { EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import { Link, useParams } from "react-router-dom";
@@ -125,15 +126,26 @@ const HistoryTable: React.FC = () => {
     });
   }, [historyData, view, order]);
 
-  // bring the first match into view
+  // every match in the order the tables show them; the arrows step through these
+  const matches = useMemo(
+    () => sections.flatMap(({ key, rows }) => rows.flatMap((r, index) => (isHit(r) ? [{ key, index, id: r.history_id }] : []))),
+    [sections, isHit]
+  );
+  const [cursor, setCursor] = useState(0);
+  useEffect(() => setCursor(0), [searchNumber, searchAmount, view, timeOrder]);
+  const at = matches.length ? Math.min(cursor, matches.length - 1) : 0;
+  const current = matches[at];
+  const step = (by: 1 | -1) => matches.length && setCursor((at + by + matches.length) % matches.length);
+
+  // bring the current match into view: the page to its table, the table to its row
   useEffect(() => {
-    if (!searching) return;
-    // every table goes to its own first match; two or three rows above it, not at the very edge
-    for (const section of sections) {
-      const index = section.rows.findIndex(isHit);
-      if (index >= 0) tables.current[section.key]?.scrollTo({ index, align: "top", offset: 96 } as Parameters<TableRef["scrollTo"]>[0]);
-    }
-  }, [searching, isHit, sections]);
+    if (!current) return;
+    const table = tables.current[current.key];
+    // a couple of rows above it, so the match is not at the very edge
+    table?.scrollTo({ index: current.index, align: "top", offset: 96 } as Parameters<TableRef["scrollTo"]>[0]);
+    const box = table?.nativeElement.closest(".table-container") ?? document.querySelector(".data-page .mobile-card.search-current");
+    box?.scrollIntoView({ block: table ? "nearest" : "center" });
+  }, [current?.id, matches]);
 
   // Fetch history records
   const fetchHistory = async () => {
@@ -327,7 +339,7 @@ if (filteredData.length === 0) return null;
                 {...getRowDragProps(record.history_id)}
                 className={`mobile-card select-cell${
                   selectedIds.includes(record.history_id) ? " mobile-card--selected" : ""
-                }${isHit(record) ? " search-hit" : ""}`}
+                }${isHit(record) ? " search-hit" : ""}${record.history_id === current?.id ? " search-current" : ""}`}
               >
                 {undivided && (
                   <div className="mobile-card__row">
@@ -423,7 +435,7 @@ return (
           const dragProps = getRowDragProps(record.history_id);
           return {
             ...dragProps,
-            className: `${dragProps.className}${selectedIds.includes(record.history_id) ? " selected-row" : ""}${isHit(record) ? " search-hit" : ""}`,
+            className: `${dragProps.className}${selectedIds.includes(record.history_id) ? " selected-row" : ""}${isHit(record) ? " search-hit" : ""}${record.history_id === current?.id ? " search-current" : ""}`,
           };
         }}
       >
@@ -738,6 +750,7 @@ const handleCheckboxChange = (id: number, checked: boolean) => {
           placeholder="Search History Number"
           value={searchNumber}
           onChange={(e) => setSearchNumber(e.target.value)}
+          onPressEnter={(e) => step(e.shiftKey ? -1 : 1)}
           style={{ width: 200 }}
         />
         <Input
@@ -745,12 +758,13 @@ const handleCheckboxChange = (id: number, checked: boolean) => {
           type="number"
           value={searchAmount}
           onChange={(e) => setSearchAmount(e.target.value)}
+          onPressEnter={(e) => step(e.shiftKey ? -1 : 1)}
           style={{ width: 200 }}
         />
         {searching && (
-          <span className="history-found" role="status">
-            {hits.length} found
-          </span>
+          <div className="find-float">
+            <FindNav count={matches.length} index={at} onStep={step} />
+          </div>
         )}<input
   type="checkbox"
   onChange={handleSelectAll}
