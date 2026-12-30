@@ -1620,3 +1620,14 @@ body.drag-selecting,
   .day-sheet__line .ant-input-number { width: 100px; }
   .day-sheet__line > span:first-child + span { min-width: 80px; }
 }
+/* the same card as the bill beside it */
+.day-sheet {
+  max-width: 420px;
+  padding: 1.1rem;
+  border: 1px solid rgba(62, 207, 142, 0.18);
+  border-radius: 1rem;
+  background: var(--gradient-surface);
+  box-shadow: var(--shadow-soft);
+}
+.sheets > section:first-child { flex-basis: 390px; }
+.sheets > section:last-child { flex-basis: 500px; }
