@@ -17,8 +17,9 @@ interface UserDayStat {
   events: number;
 }
 
-// How many images each user pasted into the ChatGPT extraction button on Insert History, day by
-// day, over a date range the platform admin picks.
+// How many images went to ChatGPT, day by day: each user's pastes on Insert History, and the ones
+// the server read from the image queue.
+const QUEUE_NAME = "Server (image queue)";
 const ImagePasteStats: React.FC = () => {
   const [range, setRange] = useState<[Dayjs, Dayjs]>([dayjs().subtract(6, "day"), dayjs()]);
   const [rows, setRows] = useState<UserDayStat[]>([]);
@@ -56,13 +57,14 @@ const ImagePasteStats: React.FC = () => {
     (acc, r) => ({ images: acc.images + r.images, events: acc.events + r.events }),
     { images: 0, events: 0 }
   );
-  const userCount = new Set(rows.map((r) => r.user_id)).size;
+  const userCount = new Set(rows.filter((r) => r.username !== QUEUE_NAME).map((r) => r.user_id)).size;
+  const queued = rows.filter((r) => r.username === QUEUE_NAME).reduce((sum, r) => sum + r.images, 0);
 
   const columns: ColumnsType<UserDayStat> = [
     { title: "Date", dataIndex: "day", key: "day", render: (d: string) => dayjs(d).format("ddd D MMM YYYY") },
     { title: "User", dataIndex: "username", key: "username", render: (u: string | null) => u ?? "(deleted user)" },
-    { title: "Images pasted", dataIndex: "images", key: "images", align: "right" },
-    { title: "Paste events", dataIndex: "events", key: "events", align: "right" },
+    { title: "Images", dataIndex: "images", key: "images", align: "right" },
+    { title: "Requests", dataIndex: "events", key: "events", align: "right" },
   ];
 
   return (
@@ -77,23 +79,23 @@ const ImagePasteStats: React.FC = () => {
         <Link to="/image-paste-stats" className="active">ChatGPT pastes</Link>
       </div>
       <div className="new-header" style={{ maxHeight: "none" }}>
-        <h2>Images pasted into ChatGPT</h2>
+        <h2>Images read by ChatGPT</h2>
         <div className="inputs-row" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <RangePicker value={range} format="DD-MM-YYYY" onChange={onRangeChange} allowClear={false} />
         </div>
       </div>
 
       <div className="compare-summary" style={{ margin: "4px 0 16px" }}>
-        {totals.images} image{totals.images === 1 ? "" : "s"} across {totals.events} paste{totals.events === 1 ? "" : "s"} by {userCount} user{userCount === 1 ? "" : "s"} in this range
+        {totals.images} image{totals.images === 1 ? "" : "s"} in this range: {totals.images - queued} pasted by {userCount} user{userCount === 1 ? "" : "s"}, {queued} read by the server
       </div>
 
       <Table<UserDayStat>
         dataSource={rows}
         columns={columns}
-        rowKey={(r) => `${r.day}-${r.user_id}`}
+        rowKey={(r) => `${r.day}-${r.user_id}-${r.username}`}
         loading={loading}
         pagination={false}
-        locale={{ emptyText: "No images were pasted into ChatGPT in this range." }}
+        locale={{ emptyText: "No images were sent to ChatGPT in this range." }}
       />
     </div>
   );
