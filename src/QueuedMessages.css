@@ -38,3 +38,10 @@
 .queue-insert__tabs .ant-segmented-item { color: var(--color-text-muted); }
 .queue-insert__tabs .ant-segmented-item-selected { background: var(--gradient-primary); color: var(--color-heading); font-weight: 600; }
 .queue-insert__tabs .ant-segmented-thumb { background: var(--gradient-primary); }
+
+/* the box's scrollbar is always there, not only while scrolling */
+.queue-insert .input-editor .cm-scroller { overflow-y: scroll; scrollbar-width: auto; scrollbar-color: var(--color-primary) rgba(128, 128, 128, 0.18); }
+/* Safari, which ignores scrollbar-color */
+.queue-insert .input-editor .cm-scroller::-webkit-scrollbar { width: 12px; }
+.queue-insert .input-editor .cm-scroller::-webkit-scrollbar-thumb { background: var(--color-primary); border-radius: 6px; }
+.queue-insert .input-editor .cm-scroller::-webkit-scrollbar-track { background: rgba(128, 128, 128, 0.18); }
