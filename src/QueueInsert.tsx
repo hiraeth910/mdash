@@ -6,6 +6,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import InsertHistoryEditor, { type LineIssueKind } from "./InsertHistoryEditor";
 import { useAssignments } from "./QueuedGroups";
 import QueueSearch from "./QueueSearch";
+import PanaButtons from "./components/PanaButtons";
 import { apiClient } from "./utils/api";
 import { businessDate, gameTimes, slotOf, type Typ } from "./utils/queue";
 import { HEADER_RE, MESSAGE_END, mappingFor, parseBets, type BetType } from "./utils/betParser";
@@ -217,6 +218,9 @@ const QueueInsert: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [target]);
 
+  const insertLine = (line: string) =>
+    setState((s) => (s.key === key ? { ...s, draft: { ...s.draft, text: join(s.draft.text, line) } } : s));
+
   const parsed = useMemo(() => parseBets(draft.text, { typ, types }), [draft.text, typ, types]);
   const entries = Object.values(parsed.grouped).flat();
   const issues = [...parsed.invalids, ...parsed.ambigs];
@@ -359,6 +363,7 @@ const QueueInsert: React.FC = () => {
           <div className={`input-shell ${parsed.invalids.length > 0 ? "input-shell--error" : ""}`}>
             <InsertHistoryEditor key={key ?? "none"} reveal={reveal?.key === key ? reveal : null} value={draft.text} onValueChange={(value) => setText(value)} issueMap={issueMap} onPasteImages={() => undefined} className="input-editor" disabled={!source} />
           </div>
+          <PanaButtons disabled={!key} onInsert={insertLine} />
           <div className="entry-total">
             <span>Total</span>
             <strong>{new Intl.NumberFormat("en-IN").format(total)}</strong>
