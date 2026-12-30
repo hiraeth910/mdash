@@ -51,3 +51,5 @@
 .queue-viewer__item:disabled { cursor: default; opacity: 0.7; }
 .queued-search__text { display: flex; flex-direction: column; font-family: monospace; white-space: pre-wrap; word-break: break-word; }
 .queued-search__text mark { background: var(--color-warning); color: #000; border-radius: 2px; }
+.queued-assign__search { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.queued-assign__search .ant-input-affix-wrapper { max-width: 340px; }

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { SearchOutlined } from "@ant-design/icons";
 import { Button, Input, Popconfirm, Select, Table, message } from "antd";
 import { apiClient } from "./utils/api";
 import { useUserStore } from "./store/store";
@@ -153,6 +154,19 @@ const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments> }>
     return { source_group, rows, messages: rows[0].messages };
   });
 
+  // shows the WhatsApp groups whose name, game or group holds the typed text
+  const [search, setSearch] = useState("");
+  const needle = search.trim().toLowerCase();
+  const shown = !needle
+    ? byName
+    : byName.filter(({ source_group, rows }) =>
+        [
+          source_group,
+          ...rows.map((r) => assignments.games.find((g) => g.gameid === r.gameid)?.gamename ?? ""),
+          ...rows.map((r) => assignments.groups.find((g) => g.id === r.groupid)?.groupname ?? ""),
+        ].some((text) => text.toLowerCase().includes(needle))
+      );
+
   const add = async () => {
     const missing = [!name.trim() && "the group name", !gameid && "a game", !groupid && "a group"].filter(Boolean).join(", ");
     if (!gameid || !groupid || missing) {
@@ -164,13 +178,21 @@ const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments> }>
 
   return (
     <>
+      <div className="queued-assign__search">
+        <Input allowClear prefix={<SearchOutlined />} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search WhatsApp group, game or group" aria-label="Search groups" />
+        {needle && (
+          <span className="queued-times">
+            {shown.length} of {byName.length}
+          </span>
+        )}
+      </div>
       <Table<(typeof byName)[number]>
         size="small"
         pagination={false}
         scroll={{ x: true }}
         rowKey="source_group"
-        dataSource={byName}
-        locale={{ emptyText: "No group names yet" }}
+        dataSource={shown}
+        locale={{ emptyText: needle ? "No group matches" : "No group names yet" }}
         columns={[
           {
             title: "Group name, games and groups",
