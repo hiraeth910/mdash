@@ -19,6 +19,7 @@ import { ocrBetPairs } from "./utils/ocr";
 import { searchProps } from "./utils/selectSearch";
 import PanaButtons from "./components/PanaButtons";
 import HistoryModal from "./components/HistoryModal";
+import { gameTimes } from "./utils/queue";
 import InsertHistoryEditor, { LineIssueKind } from "./InsertHistoryEditor";
 import { useQueueAccess } from "./utils/useQueueAccess";
 import type { EditorView } from "@codemirror/view";
@@ -547,7 +548,25 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
         </div>
       )}
 
-      <HistoryModal open={isOpen} messages={messages} onClose={() => setIsOpen(false)} />
+      <HistoryModal
+        open={isOpen}
+        messages={messages}
+        onClose={() => setIsOpen(false)}
+        draft={
+          !dummy && selectedGame && selectedGroup
+            ? {
+                draftKey: `${userId}|${selectedDate}|${selectedGame.gameid}|${selectedGroup.id}`,
+                openTime: gameTimes((selectedGame as { gamedescription?: string }).gamedescription)?.open,
+                typ: selectedTyp === "Close" ? "Close" : "Open",
+                onUse: (text, half) => {
+                  setSelectedTyp(half);
+                  setInputValue((prev) => (prev.trim() ? `${prev}\n${text}` : text));
+                  setIsOpen(false);
+                },
+              }
+            : undefined
+        }
+      />
 
       {!dummy && (
       <div className="history-toolbar">

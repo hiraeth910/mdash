@@ -780,3 +780,7 @@
 .history-message-card.history-message-card--current { outline: 3px solid #fb923c; outline-offset: -3px; }
 .history-message-card--current .history-message-text mark { background: #fb923c; }
 .find-nav { display: inline-flex; align-items: center; gap: 6px; align-self: center; color: var(--color-warning); font-weight: 600; white-space: nowrap; }
+.history-draft__switch { margin-bottom: 8px; }
+.history-draft { display: flex; flex-direction: column; gap: 8px; }
+.history-draft__text { font-family: monospace; }
+.history-draft__actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }

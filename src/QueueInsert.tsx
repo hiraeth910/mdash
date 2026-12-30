@@ -238,6 +238,14 @@ const QueueInsert: React.FC = () => {
   const insertLine = (line: string) =>
     setState((s) => (s.key === key ? { ...s, draft: { ...s.draft, text: join(s.draft.text, line) } } : s));
 
+  // a draft from the History popup waits until the box of its half is showing
+  const [pending, setPending] = useState<{ typ: Typ; text: string } | null>(null);
+  useEffect(() => {
+    if (!pending || !key || state.key !== key || typ !== pending.typ) return;
+    setState((s) => (s.key === key ? { ...s, draft: { ...s.draft, text: join(s.draft.text, pending.text) } } : s));
+    setPending(null);
+  }, [pending, key, state.key, typ]);
+
   const parsed = useMemo(() => parseBets(draft.text, { typ, types }), [draft.text, typ, types]);
   const entries = Object.values(parsed.grouped).flat();
   const issues = [...parsed.invalids, ...parsed.ambigs];
@@ -378,7 +386,22 @@ const QueueInsert: React.FC = () => {
         options={(["Messages", "Images"] as Kind[]).map((k) => ({ value: k, label: `${k} (${count(k)})` }))}
       />
 
-      <HistoryModal open={history.open} messages={history.messages} onClose={() => setHistory((h) => ({ ...h, open: false }))} />
+      <HistoryModal open={history.open} messages={history.messages} onClose={() => setHistory((h) => ({ ...h, open: false }))}
+        draft={
+          game && group
+            ? {
+                draftKey: `${userId}|${date}|${game.gameid}|${group.id}`,
+                openTime: gameTimes(game.description)?.open,
+                typ,
+                onUse: (text, half) => {
+                  setTyp(half);
+                  setPending({ typ: half, text });
+                  setHistory((h) => ({ ...h, open: false }));
+                },
+              }
+            : undefined
+        }
+      />
 
       <div className="queue-insert__grid">
         <div className="input-section">
