@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import QuickDates from "./components/QuickDates";
 import { Button, Modal, Input, message, DatePicker } from "antd";
 import dayjs from "dayjs";
 import { EditOutlined, PlusCircleOutlined } from "@ant-design/icons";
@@ -347,6 +348,9 @@ if (name === "open_pana")  setOpenPana(value);
             <Button className="btn-ghost btn-responsive" onClick={() => setResultDate(dayjs().format("YYYY-MM-DD"))}>
               Today
             </Button>
+            <Button className="btn-ghost btn-responsive" onClick={() => setResultDate(dayjs().subtract(1, "day").format("YYYY-MM-DD"))}>
+              Yesterday
+            </Button>
             <Button type="primary" icon={<PlusCircleOutlined />} onClick={openAddGameModal}>
               Add Game
             </Button>
@@ -531,6 +535,7 @@ title={
     setResultDate(finalDate);
   }}
 />
+            <QuickDates onPick={(d) => setResultDate(d.format("YYYY-MM-DD"))} />
 
 
             <label>Open Pana</label>

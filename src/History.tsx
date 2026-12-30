@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import QuickDates from "./components/QuickDates";
 import { useQueueAccess } from "./utils/useQueueAccess";
 import FindNav from "./components/FindNav";
 import { Table, Button, Modal, Input, Select, message, Spin, DatePicker, Checkbox, Grid, Segmented, type GetRef } from "antd";
@@ -697,7 +698,8 @@ const handleCheckboxChange = (id: number, checked: boolean) => {
             onChange={(date) =>
               setSelectedDate(date?.format("YYYY-MM-DD") || selectedDate)
             }
-            />  <Select {...searchProps}
+            />
+            <QuickDates onPick={(d) => setSelectedDate(d.format("YYYY-MM-DD"))} />  <Select {...searchProps}
                   style={{ width: 180 }}
                   placeholder="Select Game"
                   value={selectedGame ? selectedGame.gameid : undefined}

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import QuickDates from "./components/QuickDates";
 import { DatePicker, Table, Select, Spin, message } from "antd";
 import { LoadingOutlined } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
@@ -127,6 +128,7 @@ const DayGroupTab: React.FC<Props> = ({ groups, adminNames }) => {
           onChange={(d) => d && setDate(d)}
           disabledDate={(d) => d.isAfter(dayjs(), "day")}
         />
+        <QuickDates onPick={setDate} />
       </div>
       {name === null ? (
         <p className="day-hint">Pick a group name to see that day's games for every group with that name.</p>

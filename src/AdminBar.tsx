@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import QuickDates from "./components/QuickDates";
 import { Button, DatePicker, Modal, Progress, message } from "antd";
 import dayjs from "dayjs";
 import { apiClient } from "./utils/api";
@@ -133,6 +134,7 @@ const AdminBar: React.FC = () => {
             onChange={(d) => d && setDate(d)}
             disabledDate={(d) => d.isBefore(dayjs().subtract(30, "day"), "day") || d.isAfter(dayjs(), "day")}
           />
+          <QuickDates onPick={setDate} />
           {busy && (
             <>
               <Progress percent={Math.floor(percent)} status="active" showInfo={false} />

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import QuickDates from "./components/QuickDates";
 import { DatePicker, Table, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { Dayjs } from "dayjs";
@@ -82,6 +83,7 @@ const ImagePasteStats: React.FC = () => {
         <h2>Images read by ChatGPT</h2>
         <div className="inputs-row" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <RangePicker value={range} format="DD-MM-YYYY" onChange={onRangeChange} allowClear={false} />
+          <QuickDates onPick={(d) => onRangeChange([d, d])} />
         </div>
       </div>
 

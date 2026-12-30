@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import QuickDates from "./components/QuickDates";
 import { Button, DatePicker, Input, InputNumber, Select, message } from "antd";
 import { CopyOutlined, DeleteOutlined, DownloadOutlined, PlusOutlined } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
@@ -158,6 +159,7 @@ const DaySheet: React.FC = () => {
   return (
     <div className="sheet-tab">
       <DatePicker value={date} format="DD-MM-YYYY" allowClear={false} onChange={(d) => d && setDate(d)} />
+      <QuickDates onPick={setDate} />
       <Page key={date.format("YYYY-MM-DD")} date={date} />
     </div>
   );

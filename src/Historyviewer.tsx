@@ -1,4 +1,5 @@
 import  { useEffect, useMemo, useState } from "react";
+import QuickDates from "./components/QuickDates";
 import { Tabs, DatePicker, Select, Table, Button, Space, Spin, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { Dayjs } from "dayjs";
@@ -170,6 +171,7 @@ export default function HistoryViewer(): JSX.Element {
       </Button>
       <Space className="history-filters" direction="horizontal" size="middle">
         <DatePicker value={date} onChange={onDateChange} allowClear={false} />
+        <QuickDates onPick={onDateChange} />
         <Select {...searchProps}
           placeholder="All Games"
           value={gameFilter}
