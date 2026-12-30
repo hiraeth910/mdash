@@ -210,6 +210,15 @@ const Users: React.FC = () => {
     }
   };
 
+  const confirmDelete = (record: IUser) =>
+    Modal.confirm({
+      title: `Delete ${record.user_name}?`,
+      content: "This removes the login for good.",
+      okText: "Delete",
+      okButtonProps: { danger: true },
+      onOk: () => handleDelete(record.user_id),
+    });
+
   const filteredUsers = users.filter((user) =>
     user.user_name.toLowerCase().includes(searchText.toLowerCase())
   );
@@ -284,7 +293,7 @@ const Users: React.FC = () => {
       />
       <DeleteFilled
         style={{ color: "#ff4d4f", cursor: "pointer" }}
-        onClick={() => handleDelete(record.user_id)}
+        onClick={() => confirmDelete(record)}
       />
     </>
   ),
@@ -365,7 +374,7 @@ const Users: React.FC = () => {
                           />
                           <DeleteFilled
                             style={{ color: "#ff4d4f", cursor: "pointer" }}
-                            onClick={() => handleDelete(user.user_id)}
+                            onClick={() => confirmDelete(user)}
                           />
                         </div>
                       </>
