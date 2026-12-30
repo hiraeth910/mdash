@@ -1604,3 +1604,19 @@ body.drag-selecting,
 /* the bill table needs more room than the day sheet; it wraps below rather than spill out */
 .sheets > section:last-child { flex-basis: 540px; }
 .sheets > section:first-child { flex-grow: 0; }
+
+/* the bill card at any width: its buttons wrap onto more lines and a wide table scrolls inside it */
+.bill-table { width: 100%; min-width: 0; }
+.bill-table__tools { flex-wrap: wrap; }
+.bill-table__tools .ant-btn { max-width: 100%; }
+.bill-table .ant-table-content { overflow-x: auto; }
+.sheets > section .sheet-tab,
+.sheets > section .table-container { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.day-sheet__line { flex-wrap: wrap; }
+@media (max-width: 420px) {
+  .day-sheet__line > span:first-child,
+  .day-sheet__line > .ant-input,
+  .day-sheet__line > .ant-select:first-child { flex-basis: 120px; width: 120px; }
+  .day-sheet__line .ant-input-number { width: 100px; }
+  .day-sheet__line > span:first-child + span { min-width: 80px; }
+}
