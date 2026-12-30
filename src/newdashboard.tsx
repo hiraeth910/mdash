@@ -475,7 +475,21 @@ const SummaryDashboard: React.FC = () => {
     ids.splice(Math.max(0, Math.min(toIndex, ids.length)), 0, fromId);
     setOrder(ids);
     saveOrder(ids);
+    apiClient.put("/admin-ranks", { order: ids }).catch(() => message.error("Could not save the ranking"));
   };
+
+  // the saved ranking follows the platform admin to any device
+  useEffect(() => {
+    if (!isSuper) return;
+    apiClient
+      .get<{ order: number[] }>("/admin-ranks")
+      .then(({ data }) => {
+        if (!data.order.length) return;
+        setOrder(data.order);
+        saveOrder(data.order);
+      })
+      .catch(() => message.error("Could not load the saved ranking"));
+  }, [isSuper]);
 
   // The Recalculate button now lives in the header; show the new figures when it finishes.
   useEffect(() => {
@@ -567,7 +581,7 @@ const SummaryDashboard: React.FC = () => {
             <span>All admins</span>
             <span style={{ color: aggregatedSum < 0 ? "red" : "#009416ff" }}>{aggregatedSum}</span>
           </div>
-          <p className="day-hint">Drag a table by its header to reorder. The order is remembered on this browser.</p>
+          <p className="day-hint">Set a table's rank, or drag it by its header: 1 is leftmost. The ranking is saved to your login.</p>
           <div className="day-split">
           <div className="day-main">
           <div className="day-admin-grid">
@@ -590,6 +604,15 @@ const SummaryDashboard: React.FC = () => {
               >
                 <div className="day-admin-card__header">
                   <HolderOutlined className="day-admin-card__handle" aria-hidden />
+                  <Select<number>
+                    size="small"
+                    className="day-admin-card__rank"
+                    aria-label={`Rank of ${s.adminName}`}
+                    value={index + 1}
+                    options={sections.map((_, i) => ({ value: i + 1, label: i + 1 }))}
+                    onChange={(rank) => moveSection(s.adminId, rank - 1)}
+                    getPopupContainer={() => document.body}
+                  />
                   <span className="day-admin-card__title">{s.adminName}</span>
                   <span className="day-admin-card__total" style={{ color: s.total < 0 ? "red" : "#009416ff" }}>
                     {s.total}

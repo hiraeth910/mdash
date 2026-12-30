@@ -1575,3 +1575,5 @@ body.drag-selecting,
 .day-picked {
   overflow-x: auto;
 }
+
+.day-admin-card__rank { width: 64px; flex: none; }
