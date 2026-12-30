@@ -177,6 +177,46 @@ const QueueInsert: React.FC = () => {
   // only the box it was typed in may change
   const setText = (text: string) => setState((s) => (s.key === key ? { ...s, draft: { ...s.draft, text } } : s));
 
+  // a search result being looked for in the box
+  const [target, setTarget] = useState<{ id: number; text: string; terms: string[] } | null>(null);
+  const [reveal, setReveal] = useState<{ key: string | null; from: number; to: number; n: number } | null>(null);
+  useEffect(() => {
+    if (!target || state.key !== key || !draft.ids.includes(target.id)) return;
+    // the box holds its messages in order, so walk them: the same text may occur more than once
+    const texts = new Map(server.entries.map((e) => [e.id, clean(e.text)]));
+    let from = -1;
+    let to = -1;
+    let position = 0;
+    for (const id of draft.ids) {
+      const text = id === target.id ? clean(target.text) : texts.get(id);
+      const at = text ? draft.text.indexOf(text, position) : -1;
+      if (id === target.id) {
+        if (at >= 0) [from, to] = [at, at + (text as string).length];
+        break;
+      }
+      if (at >= 0) position = at + (text as string).length;
+    }
+    // edited since it arrived: settle for a line holding what was searched
+    if (from < 0) {
+      const lower = draft.text.toLowerCase();
+      const term = target.terms.find((t) => lower.includes(t.toLowerCase()));
+      if (term) [from, to] = [lower.indexOf(term.toLowerCase()), lower.indexOf(term.toLowerCase()) + term.length];
+    }
+    if (from >= 0) setReveal({ key, from, to, n: Date.now() });
+    else message.info("That message's text is no longer in the box.");
+    setTarget(null);
+  }, [target, key, state.key, draft, server]);
+
+  // the result may not be in the box at all, e.g. while paused
+  useEffect(() => {
+    if (!target) return;
+    const timer = window.setTimeout(() => {
+      message.info(pausedRef.current ? "Press Resume to bring that message into the box." : "That message is not in the box.");
+      setTarget(null);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [target]);
+
   const parsed = useMemo(() => parseBets(draft.text, { typ, types }), [draft.text, typ, types]);
   const entries = Object.values(parsed.grouped).flat();
   const issues = [...parsed.invalids, ...parsed.ambigs];
@@ -287,7 +327,8 @@ const QueueInsert: React.FC = () => {
             const name = games.current.find((g) => g.gameid === slot?.gameid)?.name.trim();
             return [name, slot?.typ, kindOf(found)].filter(Boolean).join(" · ");
           }}
-          onOpen={(found) => {
+          onOpen={(found, terms) => {
+            setTarget({ id: found.id, text: found.text, terms });
             const slot = slotOf(games.current, found.at);
             if (slot) {
               setGameid(slot.gameid);
@@ -316,7 +357,7 @@ const QueueInsert: React.FC = () => {
       <div className="queue-insert__grid">
         <div className="input-section">
           <div className={`input-shell ${parsed.invalids.length > 0 ? "input-shell--error" : ""}`}>
-            <InsertHistoryEditor key={key ?? "none"} value={draft.text} onValueChange={(value) => setText(value)} issueMap={issueMap} onPasteImages={() => undefined} className="input-editor" disabled={!source} />
+            <InsertHistoryEditor key={key ?? "none"} reveal={reveal?.key === key ? reveal : null} value={draft.text} onValueChange={(value) => setText(value)} issueMap={issueMap} onPasteImages={() => undefined} className="input-editor" disabled={!source} />
           </div>
           <div className="entry-total">
             <span>Total</span>

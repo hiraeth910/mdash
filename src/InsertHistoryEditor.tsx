@@ -81,6 +81,8 @@ export interface InsertHistoryEditorProps {
   placeholder?: string;
   className?: string;
   disabled?: boolean;
+  // a stretch of text to select and bring into view; a new n repeats it
+  reveal?: { from: number; to: number; n: number } | null;
 }
 
 const InsertHistoryEditor: React.FC<InsertHistoryEditorProps> = ({
@@ -91,6 +93,7 @@ const InsertHistoryEditor: React.FC<InsertHistoryEditorProps> = ({
   placeholder,
   className,
   disabled,
+  reveal,
 }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -225,6 +228,20 @@ const InsertHistoryEditor: React.FC<InsertHistoryEditorProps> = ({
       effects: editableCompartment.reconfigure([EditorView.editable.of(!disabled), EditorState.readOnly.of(!!disabled)]),
     });
   }, [disabled, editableCompartment]);
+
+  useEffect(() => {
+    if (!reveal) return;
+    // a moment for a closing dialog to give the focus back first
+    const timer = window.setTimeout(() => {
+      const view = viewRef.current;
+      if (!view) return;
+      const end = view.state.doc.length;
+      const from = Math.min(reveal.from, end);
+      view.focus();
+      view.dispatch({ selection: { anchor: from, head: Math.min(reveal.to, end) }, effects: EditorView.scrollIntoView(from, { y: "center" }) });
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [reveal]);
 
   return <div ref={hostRef} className={className} />;
 };

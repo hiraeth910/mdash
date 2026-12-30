@@ -18,24 +18,28 @@ interface Props {
   // where a message belongs, e.g. "Sri Devi · Open · Images"
   place: (found: Found) => string;
   // shows the box a waiting message is in
-  onOpen: (found: Found) => void;
+  onOpen: (found: Found, terms: string[]) => void;
 }
 
+// each line typed or pasted is something the message must hold
+const termsOf = (q: string) => q.split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
+
 // the lines holding the search text, or the first few when only the sender matched
-const lines = (text: string, q: string) => {
+const lines = (text: string, terms: string[]) => {
   const all = text.split(/\r?\n/);
-  const hits = all.filter((l) => l.toLowerCase().includes(q.toLowerCase()));
-  return (hits.length ? hits : all).slice(0, 6);
+  const hits = all.filter((l) => terms.some((t) => l.toLowerCase().includes(t.toLowerCase())));
+  return (hits.length ? hits : all).slice(0, Math.max(6, terms.length));
 };
 
-const mark = (line: string, q: string) => {
-  const at = line.toLowerCase().indexOf(q.toLowerCase());
-  if (at < 0) return line;
+const mark = (line: string, terms: string[]) => {
+  const term = terms.find((t) => line.toLowerCase().includes(t.toLowerCase()));
+  if (!term) return line;
+  const at = line.toLowerCase().indexOf(term.toLowerCase());
   return (
     <>
       {line.slice(0, at)}
-      <mark>{line.slice(at, at + q.length)}</mark>
-      {line.slice(at + q.length)}
+      <mark>{line.slice(at, at + term.length)}</mark>
+      {line.slice(at + term.length)}
     </>
   );
 };
@@ -78,7 +82,7 @@ const QueueSearch: React.FC<Props> = ({ date, source, place, onOpen }) => {
       </Button>
       <Modal title={<span style={{ color: "var(--color-heading)" }}>Search messages</span>} open={open} onCancel={() => setOpen(false)} footer={null} destroyOnClose>
         <div className="queued-transfer">
-          <Input autoFocus allowClear value={text} onChange={(e) => setText(e.target.value)} placeholder="Number, amount, text or sender" aria-label="Search messages" />
+          <Input.TextArea autoFocus allowClear value={text} onChange={(e) => setText(e.target.value)} placeholder="Number, amount, sender, or paste several lines" autoSize={{ minRows: 2, maxRows: 8 }} aria-label="Search messages" />
           {busy && <Spin />}
           {!busy && q && found.q === q && current.length === 0 && <div className="queued-times">Nothing found in {source} on {dayjs(date).format("DD-MM-YYYY")}.</div>}
           {current.length > 0 && <div className="queued-times">{current.length} message{current.length > 1 ? "s" : ""}, newest first</div>}
@@ -89,7 +93,7 @@ const QueueSearch: React.FC<Props> = ({ date, source, place, onOpen }) => {
               className="queue-viewer__item"
               disabled={r.saved}
               onClick={() => {
-                onOpen(r);
+                onOpen(r, termsOf(q));
                 setOpen(false);
               }}
             >
@@ -97,8 +101,8 @@ const QueueSearch: React.FC<Props> = ({ date, source, place, onOpen }) => {
                 {dayjs(r.at).format("hh:mm A")} · {r.sender || "unknown"} · {place(r)} · {r.saved ? "Updated" : "Waiting"}
               </span>
               <span className="queued-search__text">
-                {lines(r.text, q).map((l, n) => (
-                  <span key={n}>{mark(l, q)}</span>
+                {lines(r.text, termsOf(q)).map((l, n) => (
+                  <span key={n}>{mark(l, termsOf(q))}</span>
                 ))}
               </span>
             </button>
