@@ -103,6 +103,15 @@ useEffect(() => {
 
   setDisplayedRecords(newDisplayedRecords);
 }, [historyData,  searchNumber, searchAmount]);
+  // in the Undivided list, bring the first match into view inside its own scrolling box
+  useEffect(() => {
+    if (view !== "undivided" || (!searchNumber && !searchAmount)) return;
+    const hit = document.querySelector<HTMLElement>(".data-page .search-hit");
+    let box = hit?.parentElement ?? null;
+    while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+    if (hit && box) box.scrollTop += hit.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
+  }, [view, searchNumber, searchAmount, historyData]);
+
   // Fetch history records
   const fetchHistory = async () => {
     setLoading(true);
@@ -285,12 +294,20 @@ const formatNumber = (value: number) =>
   ];
   // Transform the raw history data so that the amount appears in its corresponding column:
   // Mapping: 2 => Jodi, 3 => Open Pana, 4 => Open, 7 => Close, 9 => Close Pana.
+  // the Undivided list keeps every row and points out the matches instead of hiding the rest
+  const searching = searchNumber !== "" || searchAmount !== "";
+  const isHit = (record: HistoryRecord) =>
+    undivided &&
+    searching &&
+    record.history_number.toLowerCase().includes(searchNumber.toLowerCase()) &&
+    (!searchAmount || record.history_amount === Number(searchAmount));
   const typeName = (id: number) => tableTypes.find((t) => t.typeId === id)?.title ?? String(id);
   const sections = undivided ? [{ key: "all", typeId: 0, title: "All entries" }] : tableTypes;
   const filteredTables = sections.map(({ key, typeId, title }) => {
     const filteredData = historyData
       .filter((record) => undivided || record.history_type_id === typeId)
       .filter((record) => {
+        if (undivided) return true;
         const matchesNumber = record.history_number
           .toLowerCase()
           .includes(searchNumber.toLowerCase());
@@ -317,7 +334,7 @@ if (filteredData.length === 0) return null;
                 {...getRowDragProps(record.history_id)}
                 className={`mobile-card select-cell${
                   selectedIds.includes(record.history_id) ? " mobile-card--selected" : ""
-                }`}
+                }${isHit(record) ? " search-hit" : ""}`}
               >
                 {undivided && (
                   <div className="mobile-card__row">
@@ -407,7 +424,7 @@ return (
           const dragProps = getRowDragProps(record.history_id);
           return {
             ...dragProps,
-            className: `${dragProps.className}${selectedIds.includes(record.history_id) ? " selected-row" : ""}`,
+            className: `${dragProps.className}${selectedIds.includes(record.history_id) ? " selected-row" : ""}${isHit(record) ? " search-hit" : ""}`,
           };
         }}
       >
@@ -724,7 +741,12 @@ const handleCheckboxChange = (id: number, checked: boolean) => {
           value={searchAmount}
           onChange={(e) => setSearchAmount(e.target.value)}
           style={{ width: 200 }}
-        /><input
+        />
+        {undivided && searching && (
+          <span className="history-found" role="status">
+            {displayedRecords.length} found
+          </span>
+        )}<input
   type="checkbox"
   onChange={handleSelectAll}
   checked={selectedIds.length === displayedRecords.length && displayedRecords.length > 0}
@@ -746,7 +768,7 @@ const handleCheckboxChange = (id: number, checked: boolean) => {
         <span className="drag-select-hint">Tip: press a checkbox and drag over the rows to select many at once.</span>
       </div>
      <div style={{ maxHeight: isMobile ? '80vh' : 'auto', overflowY: isMobile ? 'auto' : 'visible', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-  {displayedRecords.length === 0 ? (
+  {(undivided ? historyData : displayedRecords).length === 0 ? (
     <div className="placeholder" style={{ padding: 20, textAlign: "center" }}>
       No history records found for the selected filters.
     </div>

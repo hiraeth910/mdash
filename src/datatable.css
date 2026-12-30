@@ -1635,3 +1635,6 @@ body.drag-selecting,
 .sheet-kind .ant-segmented-item { color: var(--color-text-muted); }
 .sheet-kind .ant-segmented-item-selected, .sheet-kind .ant-segmented-thumb { background: var(--gradient-primary); color: var(--color-heading); font-weight: 600; }
 .history-view.ant-segmented { align-self: center; }
+.data-page tr.search-hit > td,
+.data-page .mobile-card.search-hit { background-color: rgba(245, 158, 11, 0.38) !important; }
+.history-found { align-self: center; color: var(--color-warning); font-weight: 600; }
