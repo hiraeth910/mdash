@@ -128,13 +128,10 @@ const HistoryTable: React.FC = () => {
   // bring the first match into view
   useEffect(() => {
     if (!searching) return;
+    // every table goes to its own first match; two or three rows above it, not at the very edge
     for (const section of sections) {
       const index = section.rows.findIndex(isHit);
-      if (index >= 0) {
-        // a couple of rows above it, so the match is not at the very edge
-        tables.current[section.key]?.scrollTo({ index, align: "top", offset: 96 } as Parameters<TableRef["scrollTo"]>[0]);
-        return;
-      }
+      if (index >= 0) tables.current[section.key]?.scrollTo({ index, align: "top", offset: 96 } as Parameters<TableRef["scrollTo"]>[0]);
     }
   }, [searching, isHit, sections]);
 

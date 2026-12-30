@@ -770,3 +770,5 @@
 .history-search { margin-bottom: 8px; }
 .history-search__count { color: var(--color-text-muted); font-size: 0.8rem; margin-bottom: 6px; }
 .history-message-text mark { background: var(--color-warning); color: #000; border-radius: 2px; }
+.history-message-card.history-message-card--hit { outline: 2px solid #fde047; outline-offset: -2px; }
+.history-message-text mark { background: #fde047; }
