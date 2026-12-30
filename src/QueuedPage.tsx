@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
+import { Input } from "antd";
+import { SearchOutlined } from "@ant-design/icons";
 import UserHeader from "./components/UserHeader";
 import { useAssignments } from "./QueuedGroups";
 import QueuedGroups from "./QueuedGroups";
@@ -9,6 +11,7 @@ import "./QueuedMessages.css";
 const QueuedPage: React.FC = () => {
   useDocumentTitle("Group assignments");
   const assignments = useAssignments();
+  const [search, setSearch] = useState("");
   return (
     <div className="queued-page">
       <div className="insert-history-page queued-nav">
@@ -17,8 +20,17 @@ const QueuedPage: React.FC = () => {
       <div className="queued-toolbar">
         <h2>Group assignments</h2>
         <AssignmentTransfer assignments={assignments} />
+        <Input
+          className="queued-assign__search"
+          allowClear
+          prefix={<SearchOutlined />}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search WhatsApp group"
+          aria-label="Search groups"
+        />
       </div>
-      <QueuedGroups assignments={assignments} />
+      <QueuedGroups assignments={assignments} search={search} />
     </div>
   );
 };

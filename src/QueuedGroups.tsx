@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { SearchOutlined } from "@ant-design/icons";
 import { Button, Input, Popconfirm, Select, Table, message } from "antd";
 import { apiClient } from "./utils/api";
 import { useUserStore } from "./store/store";
@@ -142,7 +141,7 @@ const Row: React.FC<RowProps> = ({ row, assignments, others, onDone }) => {
   );
 };
 
-const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments> }> = ({ assignments }) => {
+const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments>; search: string }> = ({ assignments, search }) => {
   const [name, setName] = useState("");
   const [gameid, setGameid] = useState<number | null>(null);
   const [groupid, setGroupid] = useState<number | null>(null);
@@ -155,7 +154,6 @@ const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments> }>
   });
 
   // shows the WhatsApp groups whose name, game or group holds the typed text
-  const [search, setSearch] = useState("");
   const needle = search.trim().toLowerCase();
   const shown = !needle
     ? byName
@@ -178,14 +176,6 @@ const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments> }>
 
   return (
     <>
-      <div className="queued-assign__search">
-        <Input allowClear prefix={<SearchOutlined />} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search WhatsApp group, game or group" aria-label="Search groups" />
-        {needle && (
-          <span className="queued-times">
-            {shown.length} of {byName.length}
-          </span>
-        )}
-      </div>
       <Table<(typeof byName)[number]>
         size="small"
         pagination={false}
