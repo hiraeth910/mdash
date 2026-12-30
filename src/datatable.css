@@ -1595,3 +1595,12 @@ body.drag-selecting,
 .sheets { padding: 0 16px; }
 .sheets__title { margin-left: 0; margin-right: 0; }
 .sheets .sheet-tab { padding-left: 0; padding-right: 0; }
+/* one column of names, and every figure right beside it */
+.day-sheet__line > span:first-child,
+.day-sheet__line > .ant-input,
+.day-sheet__line > .ant-select:first-child { flex: 0 0 160px; width: 160px; }
+.day-sheet__line > span:first-child + span { min-width: 120px; padding-left: 12px; }
+.day-sheet { max-width: 360px; }
+/* the bill table needs more room than the day sheet; it wraps below rather than spill out */
+.sheets > section:last-child { flex-basis: 540px; }
+.sheets > section:first-child { flex-grow: 0; }

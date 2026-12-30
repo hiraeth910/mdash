@@ -130,7 +130,6 @@ const Page: React.FC<{ date: Dayjs }> = ({ date }) => {
       </div>
       {result(balanceLabel, balance, true)}
       <div className="day-sheet__line">
-        <span>Add old</span>
         <Select<Sheet["oldType"]>
           value={sheet.oldType}
           onChange={(v) => set({ oldType: v })}
