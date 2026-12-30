@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import UserHeader from "./components/UserHeader";
-import { Button, DatePicker, Popconfirm, Select, Tag, message } from "antd";
+import { Button, DatePicker, Popconfirm, Select, Tag, message, Segmented } from "antd";
 import { PauseOutlined, CaretRightOutlined } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
 import InsertHistoryEditor, { type LineIssueKind } from "./InsertHistoryEditor";
@@ -31,6 +31,9 @@ interface Draft {
 }
 
 const EMPTY: Draft = { text: "", ids: [] };
+type Kind = "Messages" | "Images";
+// the server stores a picture's bets between these marker lines
+const kindOf = (e: Entry): Kind => (e.text.startsWith("====== image ======") ? "Images" : "Messages");
 const PREFIX = "queue-box2:"; // a new name drops any box saved before
 
 // Kept in this browser so a reload does not lose edits; dropped after a day.
@@ -85,7 +88,9 @@ const QueueInsert: React.FC = () => {
   const date = day.format("YYYY-MM-DD");
   const [server, setServer] = useState<{ key: string; entries: Entry[]; saved: Saved[] }>({ key: "", entries: [], saved: [] });
   const [gameid, setGameid] = useState<number | null>(null);
-  const key = source && gameid ? `${date}|${gameid}|${typ}|${source}` : null;
+  const [kind, setKind] = useState<Kind>("Messages");
+  // each tab has its own box; the Messages one keeps the name it always had
+  const key = source && gameid ? `${date}|${gameid}|${typ}|${source}${kind === "Images" ? "|images" : ""}` : null;
 
   const [state, setState] = useState<{ key: string | null; draft: Draft; waiting: number }>({ key: null, draft: EMPTY, waiting: 0 });
   const draft = state.key === key ? state.draft : EMPTY;
@@ -150,7 +155,8 @@ const QueueInsert: React.FC = () => {
     setState((s) => {
       if (s.key !== key) return s;
       let next = s.draft;
-      const waitingIds = new Set(data.entries.map((e) => e.id));
+      const ofKind = data.entries.filter((e) => kindOf(e) === kind);
+      const waitingIds = new Set(ofKind.map((e) => e.id));
       // part of the box was saved on another screen, or expired: start again from what is left
       if (next.ids.some((id) => !waitingIds.has(id))) next = EMPTY;
       const have = new Set(next.ids);
@@ -158,12 +164,12 @@ const QueueInsert: React.FC = () => {
         const slot = slotOf(games.current, at);
         return slot?.gameid === gameid && slot.typ === typ;
       };
-      const fresh = data.entries.filter((e) => !have.has(e.id) && mine(e.at));
+      const fresh = ofKind.filter((e) => !have.has(e.id) && mine(e.at));
       if (pausedRef.current || fresh.length === 0) return next === s.draft && s.waiting === fresh.length ? s : { ...s, draft: next, waiting: fresh.length };
       next = { text: fresh.reduce((text, e) => join(text, clean(e.text)), next.text), ids: [...next.ids, ...fresh.map((e) => e.id)] };
       return { ...s, draft: next, waiting: 0 };
     });
-  }, [key, source, date, typ, gameid, gamesKey]);
+  }, [key, source, date, typ, gameid, gamesKey, kind]);
 
   useEffect(() => {
     if (state.key !== key) return;
@@ -200,14 +206,22 @@ const QueueInsert: React.FC = () => {
       const text = server.entries
         .filter((e) => {
           const slot = slotOf(games.current, e.at);
-          return slot?.gameid === gameid && slot.typ === t;
+          return kindOf(e) === kind && slot?.gameid === gameid && slot.typ === t;
         })
         .map((e) => clean(e.text))
         .join("\n");
       result[t] = Object.values(parseBets(text, { typ: t, types }).grouped).flat().reduce((sum, e) => sum + e.amount, 0);
     });
     return result;
-  }, [server, date, source, gameid, gamesKey, types]);
+  }, [server, date, source, gameid, gamesKey, types, kind]);
+  // messages of each kind waiting for this game and half, so the other tab is not forgotten
+  const count = (k: Kind) =>
+    server.key !== `${date}|${source}`
+      ? 0
+      : server.entries.filter((e) => {
+          const slot = slotOf(games.current, e.at);
+          return kindOf(e) === k && slot?.gameid === gameid && slot.typ === typ;
+        }).length;
 
   const lastSaved = server.key === `${date}|${source}` ? server.saved.find((c) => c.gameid === gameid && c.typ === typ) : undefined;
 
@@ -281,6 +295,13 @@ const QueueInsert: React.FC = () => {
             ? `Saves to ${game.name.trim()} / ${group.groupname}${times ? ` · ${times.open} to ${times.close}` : ""}`
             : "This group has no game and group assigned, so its messages are not shown. Assign it under Group assignments."}
       </p>
+
+      <Segmented<Kind>
+        className="queue-insert__tabs"
+        value={kind}
+        onChange={setKind}
+        options={(["Messages", "Images"] as Kind[]).map((k) => ({ value: k, label: `${k} (${count(k)})` }))}
+      />
 
       <div className="queue-insert__grid">
         <div className="input-section">

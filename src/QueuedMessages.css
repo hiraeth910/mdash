@@ -32,3 +32,5 @@
 
 /* the header alone, without the page box the Insert styles come with */
 .insert-history-page.queued-nav { min-height: 0; padding: 0; background: none; }
+
+.queue-insert__tabs { margin-bottom: 10px; }
