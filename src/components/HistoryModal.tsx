@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Input, Modal, Popconfirm, message as toast } from "antd";
 import { CopyOutlined, ReloadOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
@@ -12,6 +12,8 @@ export type { HistoryMessage };
 interface Props {
   open: boolean;
   messages: HistoryMessage[];
+  // the half selected on the page behind: only its messages are listed
+  typ: "Open" | "Close";
   onClose: () => void;
   // fetches the messages from the database again
   onRefresh: () => Promise<void>;
@@ -43,9 +45,10 @@ const marked = (text: string, terms: string[]) => {
   return text.split(new RegExp(`(${escaped.join("|")})`, "gi")).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part));
 };
 
-// The saved messages of a game, group and day, Open and Close side by side. Each can be edited and
+// The saved messages of a game, group and day for the selected half. Each can be edited and
 // copied; a search marks the matches and steps through them.
-const HistoryModal: React.FC<Props> = ({ open, messages, onClose, onRefresh }) => {
+const HistoryModal: React.FC<Props> = ({ open, messages: all, typ, onClose, onRefresh }) => {
+  const messages = useMemo(() => all.filter((m) => (m.typ ?? "Open") === typ || m.typ === "both"), [all, typ]);
   const [search, setSearch] = useState("");
   const [edits, setEdits] = useState<Record<number, string>>({});
   const [refreshing, setRefreshing] = useState(false);
@@ -84,11 +87,10 @@ const HistoryModal: React.FC<Props> = ({ open, messages, onClose, onRefresh }) =
     setRefreshing(false);
   };
 
-  const columns = (["Open", "Close"] as const).map((typ) => ({ typ, rows: messages.filter((m) => (m.typ ?? "Open") === typ) }));
   // every typed or pasted line must be in the message; nothing is hidden
   const searched = termsOf(search);
   const matches = (text: string) => searched.length > 0 && searched.every((t) => text.toLowerCase().includes(t.toLowerCase()));
-  const hits = columns.flatMap((c) => c.rows).filter((m) => matches(textOf(m)));
+  const hits = messages.filter((m) => matches(textOf(m)));
   const [cursor, setCursor] = useState(0);
   useEffect(() => setCursor(0), [search, messages]);
   const at = hits.length ? Math.min(cursor, hits.length - 1) : 0;
@@ -110,7 +112,7 @@ const HistoryModal: React.FC<Props> = ({ open, messages, onClose, onRefresh }) =
   );
 
   return (
-    <Modal title={<span className="modal-title">Insert History</span>} open={open} onCancel={onClose} footer={null} centered width={860}>
+    <Modal title={<span className="modal-title">Insert History</span>} open={open} onCancel={onClose} footer={null} centered width={600}>
       <div className="history-head">
         <Input.TextArea
           allowClear
@@ -141,43 +143,41 @@ const HistoryModal: React.FC<Props> = ({ open, messages, onClose, onRefresh }) =
         </div>
       )}
       <div ref={list} className="modal-body-content history-columns">
-        {columns.map(({ typ, rows }) => (
-          <section key={typ} className="history-column">
-            <header className="history-column__head">
-              <h4>
-                {typ} <small>{rows.length}</small>
-              </h4>
-              <Button size="small" icon={<CopyOutlined />} disabled={!rows.length} onClick={() => copy(rows.map(textOf).join("\n"))}>
-                Copy all
-              </Button>
-            </header>
-            {rows.length === 0 && <p className="history-search__count">No {typ} messages.</p>}
-            {rows.map((m) => {
-              const text = textOf(m);
-              const hit = matches(text);
-              return (
-                <article key={m.id} className={`history-message-card${hit ? " history-message-card--hit" : ""}${m.id === current ? " history-message-card--current" : ""}`}>
-                  <div className="history-edit">
-                    <div className="history-edit__marks" aria-hidden>
-                      {marked(text, hit ? searched : [])}
-                      {"\u200b"}
-                    </div>
-                    <textarea value={text} onChange={(e) => edit(m.id, e.target.value)} aria-label={`${typ} message saved at ${dayjs(m.created_at).format("hh:mm A")}`} spellCheck={false} />
+        <section className="history-column">
+          <header className="history-column__head">
+            <h4>
+              {typ} <small>{messages.length}</small>
+            </h4>
+            <Button size="small" icon={<CopyOutlined />} disabled={!messages.length} onClick={() => copy(messages.map(textOf).join("\n"))}>
+              Copy all
+            </Button>
+          </header>
+          {messages.length === 0 && <p className="history-search__count">No {typ} messages.</p>}
+          {messages.map((m) => {
+            const text = textOf(m);
+            const hit = matches(text);
+            return (
+              <article key={m.id} className={`history-message-card${hit ? " history-message-card--hit" : ""}${m.id === current ? " history-message-card--current" : ""}`}>
+                <div className="history-edit">
+                  <div className="history-edit__marks" aria-hidden>
+                    {marked(text, hit ? searched : [])}
+                    {"\u200b"}
                   </div>
-                  <footer>
-                    <span>
-                      {dayjs(m.created_at).format("hh:mm A")}
-                      {edits[m.id] !== undefined && " · edited"}
-                    </span>
-                    <Button size="small" icon={<CopyOutlined />} onClick={() => copy(text)}>
-                      Copy
-                    </Button>
-                  </footer>
-                </article>
-              );
-            })}
-          </section>
-        ))}
+                  <textarea value={text} onChange={(e) => edit(m.id, e.target.value)} aria-label={`${typ} message saved at ${dayjs(m.created_at).format("hh:mm A")}`} spellCheck={false} />
+                </div>
+                <footer>
+                  <span>
+                    {dayjs(m.created_at).format("hh:mm A")}
+                    {edits[m.id] !== undefined && " · edited"}
+                  </span>
+                  <Button size="small" icon={<CopyOutlined />} onClick={() => copy(text)}>
+                    Copy
+                  </Button>
+                </footer>
+              </article>
+            );
+          })}
+        </section>
       </div>
     </Modal>
   );

@@ -378,7 +378,7 @@ const QueueInsert: React.FC = () => {
         options={(["Messages", "Images"] as Kind[]).map((k) => ({ value: k, label: `${k} (${count(k)})` }))}
       />
 
-      <HistoryModal open={history.open} messages={history.messages} onClose={() => setHistory((h) => ({ ...h, open: false }))}
+      <HistoryModal open={history.open} messages={history.messages} typ={typ} onClose={() => setHistory((h) => ({ ...h, open: false }))}
         onRefresh={showHistory}
       />
 

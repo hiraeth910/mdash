@@ -6,7 +6,8 @@ export interface HistoryMessage {
   id: number;
   created_at: string;
   message: string;
-  typ?: Typ;
+  // "both": one save that holds Open and Close entries
+  typ?: Typ | "both";
 }
 
 const CLOSE_TYPES = [7, 9]; // close and close pana; the rest are saved under Open
@@ -30,11 +31,15 @@ export const fetchMessageHistory = async ({ userId, gameid, groupid, date, gamed
     apiClient.post<HistoryMessage[]>("/get/messages", { gameid, userid: userId, groupid, date }),
     apiClient.post<{ history_created_at: string; history_type_id: number }[]>("/history-by-uid", { uid: userId, game: gameid, date, gid: groupid }),
   ]);
-  const saved = new Map<string, Typ>();
-  entries.data.forEach((e) => saved.set(second(e.history_created_at), CLOSE_TYPES.includes(e.history_type_id) ? "Close" : "Open"));
+  const saved = new Map<string, Typ | "both">();
+  entries.data.forEach((e) => {
+    const key = second(e.history_created_at);
+    const typ: Typ = CLOSE_TYPES.includes(e.history_type_id) ? "Close" : "Open";
+    saved.set(key, saved.has(key) && saved.get(key) !== typ ? "both" : typ);
+  });
   const open = gameTimes(gamedescription)?.open;
   const openAt = open ? fromOne(Number(open.split(":")[0]), Number(open.split(":")[1])) : null;
-  const typOf = (at: string): Typ => {
+  const typOf = (at: string): Typ | "both" => {
     const exact = [0, 1, -1].map((s) => saved.get(second(dayjs(at).add(s, "second").toDate()))).find(Boolean);
     if (exact) return exact;
     const time = dayjs(at);

@@ -537,7 +537,7 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
         </div>
       )}
 
-      <HistoryModal open={isOpen} messages={messages} onClose={() => setIsOpen(false)} onRefresh={getHistory} />
+      <HistoryModal open={isOpen} messages={messages} typ={selectedTyp === "Close" ? "Close" : "Open"} onClose={() => setIsOpen(false)} onRefresh={getHistory} />
 
       {!dummy && (
       <div className="history-toolbar">
