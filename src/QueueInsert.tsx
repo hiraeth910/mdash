@@ -21,7 +21,7 @@ interface Entry {
 }
 interface Saved {
   gameid: number;
-  typ: Typ;
+  typ: Typ | `${Typ} images`;
   saved_at: string;
 }
 // What is in the box, and the messages it was built from.
@@ -223,7 +223,7 @@ const QueueInsert: React.FC = () => {
           return kindOf(e) === k && slot?.gameid === gameid && slot.typ === typ;
         }).length;
 
-  const lastSaved = server.key === `${date}|${source}` ? server.saved.find((c) => c.gameid === gameid && c.typ === typ) : undefined;
+  const lastSaved = server.key === `${date}|${source}` ? server.saved.find((c) => c.gameid === gameid && c.typ === (kind === "Images" ? `${typ} images` : typ)) : undefined;
 
   // why Update is greyed out
   const blocked = !source
@@ -256,6 +256,7 @@ const QueueInsert: React.FC = () => {
         group: source,
         gameid,
         typ,
+        kind,
         ids: sent.ids,
         message: sent.text,
         data: entries.map((e) => ({ number: e.number, typeid: e.typeid, type: e.type, amount: e.amount })),
