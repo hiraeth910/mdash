@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useQueueAccess } from "./utils/useQueueAccess";
-import { Table, Button, Modal, Input, Select, message, Spin, DatePicker, Checkbox, Grid } from "antd";
+import { Table, Button, Modal, Input, Select, message, Spin, DatePicker, Checkbox, Grid, Segmented } from "antd";
 import { EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import { Link, useParams } from "react-router-dom";
 import dayjs from "dayjs";
@@ -59,6 +59,9 @@ const HistoryTable: React.FC = () => {
   const [selectedGroup, setSelectedGroup] = useState<IGroup | null>(null);
   const [searchNumber, setSearchNumber] = useState("");
   const [searchAmount, setSearchAmount] = useState("");
+  // one list in time order, or a table per type; remembered on this browser
+  const [view, setView] = useState<"type" | "undivided">(() => (localStorage.getItem("history-view") === "undivided" ? "undivided" : "type"));
+  const undivided = view === "undivided";
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [games, setGames] = useState<IGame[]>([]);
   const [selectedGame, setSelectedGame] = useState<IGame | null>(null);
@@ -282,9 +285,11 @@ const formatNumber = (value: number) =>
   ];
   // Transform the raw history data so that the amount appears in its corresponding column:
   // Mapping: 2 => Jodi, 3 => Open Pana, 4 => Open, 7 => Close, 9 => Close Pana.
-  const filteredTables = tableTypes.map(({ key, typeId, title }) => {
+  const typeName = (id: number) => tableTypes.find((t) => t.typeId === id)?.title ?? String(id);
+  const sections = undivided ? [{ key: "all", typeId: 0, title: "All entries" }] : tableTypes;
+  const filteredTables = sections.map(({ key, typeId, title }) => {
     const filteredData = historyData
-      .filter((record) => record.history_type_id === typeId)
+      .filter((record) => undivided || record.history_type_id === typeId)
       .filter((record) => {
         const matchesNumber = record.history_number
           .toLowerCase()
@@ -296,6 +301,8 @@ const formatNumber = (value: number) =>
       });
       // skip entirely when there are no rows for this type
 if (filteredData.length === 0) return null;
+      // newest first; entries saved together keep their order by id
+      if (undivided) filteredData.sort((a, b) => dayjs(b.history_created_at).valueOf() - dayjs(a.history_created_at).valueOf() || b.history_id - a.history_id);
 
 
     if (isMobile) {
@@ -312,6 +319,12 @@ if (filteredData.length === 0) return null;
                   selectedIds.includes(record.history_id) ? " mobile-card--selected" : ""
                 }`}
               >
+                {undivided && (
+                  <div className="mobile-card__row">
+                    <span className="mobile-card__label">Type</span>
+                    <span className="mobile-card__value">{typeName(record.history_type_id)}</span>
+                  </div>
+                )}
                 <div className="mobile-card__row">
                   <span className="mobile-card__label">Number</span>
                   <span className="mobile-card__value">{record.history_number}</span>
@@ -382,7 +395,7 @@ return (
     </h3>
 
     {/* keep an inner fixed-height scroll area like datatables.tsx */}
-    <div style={{ height: 300, overflowY: "auto" }}>
+    <div style={{ height: undivided ? "60vh" : 300, overflowY: "auto" }}>
       <Table
         dataSource={filteredData}
         rowKey="history_id"
@@ -398,6 +411,7 @@ return (
           };
         }}
       >
+        {undivided && <Table.Column title="Type" dataIndex="history_type_id" key="history_type_id" render={(id: number) => typeName(id)} />}
         <Table.Column title="Number" dataIndex="history_number" key="history_number" />
         <Table.Column title="Amount" dataIndex="history_amount" key="history_amount" />
         <Table.Column
@@ -689,6 +703,15 @@ const handleCheckboxChange = (id: number, checked: boolean) => {
                       </div>
             </div>
             <div className="filter-header" style={{ marginBottom: 16, display: "flex", gap: 8, flexWrap: 'wrap' }}>
+        <Segmented<"type" | "undivided">
+          className="sheet-kind history-view"
+          value={view}
+          onChange={(v) => {
+            setView(v);
+            localStorage.setItem("history-view", v);
+          }}
+          options={[{ value: "type", label: "By type" }, { value: "undivided", label: "Undivided" }]}
+        />
         <Input
           placeholder="Search History Number"
           value={searchNumber}

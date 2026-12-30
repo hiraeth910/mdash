@@ -1631,3 +1631,7 @@ body.drag-selecting,
 }
 .sheets > section:first-child { flex-basis: 390px; }
 .sheets > section:last-child { flex-basis: 500px; }
+.sheet-kind.ant-segmented { background: var(--color-surface); border: 1px solid var(--color-border); }
+.sheet-kind .ant-segmented-item { color: var(--color-text-muted); }
+.sheet-kind .ant-segmented-item-selected, .sheet-kind .ant-segmented-thumb { background: var(--gradient-primary); color: var(--color-heading); font-weight: 600; }
+.history-view.ant-segmented { align-self: center; }
