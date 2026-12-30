@@ -1635,6 +1635,11 @@ body.drag-selecting,
 .sheet-kind .ant-segmented-item { color: var(--color-text-muted); }
 .sheet-kind .ant-segmented-item-selected, .sheet-kind .ant-segmented-thumb { background: var(--gradient-primary); color: var(--color-heading); font-weight: 600; }
 .history-view.ant-segmented { align-self: center; }
-.data-page tr.search-hit > td,
-.data-page .mobile-card.search-hit { background-color: rgba(245, 158, 11, 0.38) !important; }
+.data-page .search-hit > td,
+.data-page .search-hit > .ant-table-cell,
+.data-page .mobile-card.search-hit { background-color: #fde047 !important; color: #111 !important; }
+.data-page .mobile-card.search-hit * { color: #111; }
+.data-page .mobile-card.search-hit .ant-btn * { color: inherit; }
+/* a phone lists every entry, so those off screen are not laid out until scrolled to */
+.data-page .mobile-card { content-visibility: auto; contain-intrinsic-size: auto 210px; }
 .history-found { align-self: center; color: var(--color-warning); font-weight: 600; }

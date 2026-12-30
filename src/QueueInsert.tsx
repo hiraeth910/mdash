@@ -6,6 +6,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import InsertHistoryEditor, { type LineIssueKind } from "./InsertHistoryEditor";
 import { useAssignments } from "./QueuedGroups";
 import QueueSearch from "./QueueSearch";
+import HistoryModal, { type HistoryMessage } from "./components/HistoryModal";
 import PanaButtons from "./components/PanaButtons";
 import { apiClient } from "./utils/api";
 import { businessDate, gameTimes, slotOf, type Typ } from "./utils/queue";
@@ -218,6 +219,22 @@ const QueueInsert: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [target]);
 
+  // the messages already saved for this game and group, as on the Insert page
+  const [history, setHistory] = useState<{ open: boolean; messages: HistoryMessage[] }>({ open: false, messages: [] });
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const showHistory = async () => {
+    if (!game || !group) return;
+    setHistoryLoading(true);
+    try {
+      const { data } = await apiClient.post<HistoryMessage[]>("/get/messages", { gameid: game.gameid, userid: userId, groupid: group.id, date });
+      const messages = [...data].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+      setHistory({ open: true, messages });
+    } catch {
+      message.error("Failed to fetch history");
+    }
+    setHistoryLoading(false);
+  };
+
   const insertLine = (line: string) =>
     setState((s) => (s.key === key ? { ...s, draft: { ...s.draft, text: join(s.draft.text, line) } } : s));
 
@@ -341,6 +358,9 @@ const QueueInsert: React.FC = () => {
             setKind(kindOf(found));
           }}
         />
+        <Button onClick={showHistory} loading={historyLoading} disabled={!game || !group}>
+          History
+        </Button>
         {paused ? <Tag color="orange">Paused · {state.waiting} waiting</Tag> : <Tag color="green">Live</Tag>}
       </div>
       <p className="queued-times">
@@ -357,6 +377,8 @@ const QueueInsert: React.FC = () => {
         onChange={setKind}
         options={(["Messages", "Images"] as Kind[]).map((k) => ({ value: k, label: `${k} (${count(k)})` }))}
       />
+
+      <HistoryModal open={history.open} messages={history.messages} onClose={() => setHistory((h) => ({ ...h, open: false }))} />
 
       <div className="queue-insert__grid">
         <div className="input-section">

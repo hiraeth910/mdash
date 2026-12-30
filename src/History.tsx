@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useQueueAccess } from "./utils/useQueueAccess";
-import { Table, Button, Modal, Input, Select, message, Spin, DatePicker, Checkbox, Grid, Segmented } from "antd";
+import { Table, Button, Modal, Input, Select, message, Spin, DatePicker, Checkbox, Grid, Segmented, type GetRef } from "antd";
 import { EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import { Link, useParams } from "react-router-dom";
 import dayjs from "dayjs";
@@ -42,6 +42,15 @@ interface Err {
   type?: string;
 }
 
+const TABLE_TYPES = [
+  { key: "open", typeId: 4, title: "Open" },
+  { key: "openPana", typeId: 3, title: "Open Pana" },
+  { key: "jodi", typeId: 2, title: "Jodi" },
+  { key: "close", typeId: 7, title: "Close" },
+  { key: "closePana", typeId: 9, title: "Close Pana" },
+];
+type TableRef = GetRef<typeof Table>;
+
 const HistoryTable: React.FC = () => {
   const queueAccess = useQueueAccess();
   const { userId } = useUserStore();
@@ -65,7 +74,6 @@ const HistoryTable: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [games, setGames] = useState<IGame[]>([]);
   const [selectedGame, setSelectedGame] = useState<IGame | null>(null);
-  const [displayedRecords, setDisplayedRecords] = useState(historyData);
 
   // Press and drag across rows to select/clear a run of records.
   const { isDragging, getDragHandleProps } = useDragSelect({
@@ -89,28 +97,46 @@ const HistoryTable: React.FC = () => {
     };
   };
 
-useEffect(() => {
-  const newDisplayedRecords = historyData
-    .filter((record) => {
-      const matchesNumber = record.history_number
-        .toLowerCase()
-        .includes(searchNumber.toLowerCase());
-      const matchesAmount = searchAmount
-        ? record.history_amount === Number(searchAmount)
-        : true;
-      return matchesNumber && matchesAmount;
+  // searching never hides entries: it marks the matches and counts them
+  const searching = searchNumber !== "" || searchAmount !== "";
+  const isHit = useCallback(
+    (record: HistoryRecord) =>
+      (searchNumber !== "" || searchAmount !== "") &&
+      record.history_number.toLowerCase().includes(searchNumber.toLowerCase()) &&
+      (!searchAmount || record.history_amount === Number(searchAmount)),
+    [searchNumber, searchAmount]
+  );
+  const hits = useMemo(() => historyData.filter(isHit), [historyData, isHit]);
+  // what "select all" picks: the matches while searching, otherwise everything
+  const displayedRecords = searching ? hits : historyData;
+  // the order by time, set from the Created At header; null is the order the server gave
+  const [timeOrder, setTimeOrder] = useState<"ascend" | "descend" | null>(null);
+  const tables = useRef<Record<string, TableRef | null>>({});
+  const order = timeOrder ?? (view === "undivided" ? "descend" : null);
+  // one table per type, or one for everything, each in the chosen time order
+  const sections = useMemo(() => {
+    const parts = view === "undivided" ? [{ key: "all", typeId: 0, title: "All entries" }] : TABLE_TYPES;
+    const at = (r: HistoryRecord) => dayjs(r.history_created_at).valueOf();
+    return parts.map((part) => {
+      const rows = historyData.filter((r) => part.typeId === 0 || r.history_type_id === part.typeId);
+      // entries saved together keep their order by id
+      if (order) rows.sort((a, b) => (order === "ascend" ? 1 : -1) * (at(a) - at(b) || a.history_id - b.history_id));
+      return { ...part, rows };
     });
+  }, [historyData, view, order]);
 
-  setDisplayedRecords(newDisplayedRecords);
-}, [historyData,  searchNumber, searchAmount]);
-  // in the Undivided list, bring the first match into view inside its own scrolling box
+  // bring the first match into view
   useEffect(() => {
-    if (view !== "undivided" || (!searchNumber && !searchAmount)) return;
-    const hit = document.querySelector<HTMLElement>(".data-page .search-hit");
-    let box = hit?.parentElement ?? null;
-    while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
-    if (hit && box) box.scrollTop += hit.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
-  }, [view, searchNumber, searchAmount, historyData]);
+    if (!searching) return;
+    for (const section of sections) {
+      const index = section.rows.findIndex(isHit);
+      if (index >= 0) {
+        // a couple of rows above it, so the match is not at the very edge
+        tables.current[section.key]?.scrollTo({ index, align: "top", offset: 96 } as Parameters<TableRef["scrollTo"]>[0]);
+        return;
+      }
+    }
+  }, [searching, isHit, sections]);
 
   // Fetch history records
   const fetchHistory = async () => {
@@ -285,42 +311,12 @@ const fetchGames = async () => {
   const isMobile = !screens.md;
 const formatNumber = (value: number) =>
   new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(Number(value) || 0);
-  const tableTypes = [
-    { key: "open", typeId: 4, title: "Open" },
-    { key: "openPana", typeId: 3, title: "Open Pana" },
-    { key: "jodi", typeId: 2, title: "Jodi" },
-    { key: "close", typeId: 7, title: "Close" },
-    { key: "closePana", typeId: 9, title: "Close Pana" },
-  ];
   // Transform the raw history data so that the amount appears in its corresponding column:
   // Mapping: 2 => Jodi, 3 => Open Pana, 4 => Open, 7 => Close, 9 => Close Pana.
-  // the Undivided list keeps every row and points out the matches instead of hiding the rest
-  const searching = searchNumber !== "" || searchAmount !== "";
-  const isHit = (record: HistoryRecord) =>
-    undivided &&
-    searching &&
-    record.history_number.toLowerCase().includes(searchNumber.toLowerCase()) &&
-    (!searchAmount || record.history_amount === Number(searchAmount));
-  const typeName = (id: number) => tableTypes.find((t) => t.typeId === id)?.title ?? String(id);
-  const sections = undivided ? [{ key: "all", typeId: 0, title: "All entries" }] : tableTypes;
-  const filteredTables = sections.map(({ key, typeId, title }) => {
-    const filteredData = historyData
-      .filter((record) => undivided || record.history_type_id === typeId)
-      .filter((record) => {
-        if (undivided) return true;
-        const matchesNumber = record.history_number
-          .toLowerCase()
-          .includes(searchNumber.toLowerCase());
-        const matchesAmount = searchAmount
-          ? record.history_amount === Number(searchAmount)
-          : true;
-        return matchesNumber && matchesAmount;
-      });
-      // skip entirely when there are no rows for this type
+  const typeName = (id: number) => TABLE_TYPES.find((t) => t.typeId === id)?.title ?? String(id);
+  const filteredTables = sections.map(({ key, title, rows: filteredData }) => {
+// skip entirely when there are no rows for this type
 if (filteredData.length === 0) return null;
-      // newest first; entries saved together keep their order by id
-      if (undivided) filteredData.sort((a, b) => dayjs(b.history_created_at).valueOf() - dayjs(a.history_created_at).valueOf() || b.history_id - a.history_id);
-
 
     if (isMobile) {
       return (
@@ -412,8 +408,14 @@ return (
     </h3>
 
     {/* keep an inner fixed-height scroll area like datatables.tsx */}
-    <div style={{ height: undivided ? "60vh" : 300, overflowY: "auto" }}>
+    <div>
       <Table
+        virtual
+        ref={(el) => {
+          tables.current[key] = el;
+        }}
+        scroll={{ x: undivided ? 850 : 720, y: undivided ? Math.round(window.innerHeight * 0.6) : 300 }}
+        onChange={(_, __, sorter) => setTimeOrder(Array.isArray(sorter) || !sorter.order ? "ascend" : sorter.order)}
         dataSource={filteredData}
         rowKey="history_id"
         size="small"
@@ -428,22 +430,28 @@ return (
           };
         }}
       >
-        {undivided && <Table.Column title="Type" dataIndex="history_type_id" key="history_type_id" render={(id: number) => typeName(id)} />}
-        <Table.Column title="Number" dataIndex="history_number" key="history_number" />
-        <Table.Column title="Amount" dataIndex="history_amount" key="history_amount" />
+        {undivided && <Table.Column width={130} title="Type" dataIndex="history_type_id" key="history_type_id" render={(id: number) => typeName(id)} />}
+        <Table.Column width={110} title="Number" dataIndex="history_number" key="history_number" />
+        <Table.Column width={110} title="Amount" dataIndex="history_amount" key="history_amount" />
         <Table.Column
+          width={150}
           title="Created At"
+          sorter
+          sortOrder={order}
+          sortDirections={["descend", "ascend", "descend"]}
           dataIndex="history_created_at"
           key="history_created_at"
           render={(date: string) => dayjs(date).format("h:mm A")}
         />
         <Table.Column
+          width={150}
           title="Modified At"
           dataIndex="history_modified_at"
           key="history_modified_at"
           render={(date: string | null) => (date ? dayjs(date).format("h:mm A") : "N/A")}
         />
         <Table.Column
+          width={200}
           title="Actions"
           key="actions"
           render={(_, record: HistoryRecord) => (
@@ -742,15 +750,15 @@ const handleCheckboxChange = (id: number, checked: boolean) => {
           onChange={(e) => setSearchAmount(e.target.value)}
           style={{ width: 200 }}
         />
-        {undivided && searching && (
+        {searching && (
           <span className="history-found" role="status">
-            {displayedRecords.length} found
+            {hits.length} found
           </span>
         )}<input
   type="checkbox"
   onChange={handleSelectAll}
   checked={selectedIds.length === displayedRecords.length && displayedRecords.length > 0}
-/> Select All
+/> {searching ? "Select found" : "Select All"}
           <Button
           type="primary"
           danger
@@ -762,13 +770,18 @@ const handleCheckboxChange = (id: number, checked: boolean) => {
         {selectedIds.length > 0 && (
           <Button onClick={() => setSelectedIds([])}>Clear</Button>
         )}
+        {isMobile && (
+          <Button onClick={() => setTimeOrder(order === "descend" ? "ascend" : "descend")}>
+            Time: {order === "descend" ? "newest first" : order === "ascend" ? "oldest first" : "as saved"}
+          </Button>
+        )}
         <Button danger onClick={handleNukeAll} disabled={!selectedGame}>
           Delete Everything
         </Button>
         <span className="drag-select-hint">Tip: press a checkbox and drag over the rows to select many at once.</span>
       </div>
      <div style={{ maxHeight: isMobile ? '80vh' : 'auto', overflowY: isMobile ? 'auto' : 'visible', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-  {(undivided ? historyData : displayedRecords).length === 0 ? (
+  {historyData.length === 0 ? (
     <div className="placeholder" style={{ padding: 20, textAlign: "center" }}>
       No history records found for the selected filters.
     </div>

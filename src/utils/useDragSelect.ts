@@ -14,6 +14,8 @@ const getScrollParent = (el: HTMLElement | null): HTMLElement | null => {
   let node = el;
   while (node && node !== document.body && node !== document.documentElement) {
     const overflowY = getComputedStyle(node).overflowY;
+    // antd's virtual table scrolls its holder itself, with overflow hidden
+    if (node.classList.contains("ant-table-tbody-virtual-holder")) return node;
     if (/(auto|scroll)/.test(overflowY) && node.scrollHeight > node.clientHeight) return node;
     node = node.parentElement;
   }
