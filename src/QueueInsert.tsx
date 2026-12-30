@@ -7,6 +7,7 @@ import InsertHistoryEditor, { type LineIssueKind } from "./InsertHistoryEditor";
 import { useAssignments } from "./QueuedGroups";
 import QueueSearch from "./QueueSearch";
 import HistoryModal, { type HistoryMessage } from "./components/HistoryModal";
+import { fetchMessageHistory } from "./utils/messageHistory";
 import PanaButtons from "./components/PanaButtons";
 import { apiClient } from "./utils/api";
 import { businessDate, gameTimes, slotOf, type Typ } from "./utils/queue";
@@ -226,8 +227,7 @@ const QueueInsert: React.FC = () => {
     if (!game || !group) return;
     setHistoryLoading(true);
     try {
-      const { data } = await apiClient.post<HistoryMessage[]>("/get/messages", { gameid: game.gameid, userid: userId, groupid: group.id, date });
-      const messages = [...data].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+      const messages = await fetchMessageHistory({ userId, gameid: game.gameid, groupid: group.id, date, gamedescription: game.description });
       setHistory({ open: true, messages });
     } catch {
       message.error("Failed to fetch history");
@@ -237,14 +237,6 @@ const QueueInsert: React.FC = () => {
 
   const insertLine = (line: string) =>
     setState((s) => (s.key === key ? { ...s, draft: { ...s.draft, text: join(s.draft.text, line) } } : s));
-
-  // a draft from the History popup waits until the box of its half is showing
-  const [pending, setPending] = useState<{ typ: Typ; text: string } | null>(null);
-  useEffect(() => {
-    if (!pending || !key || state.key !== key || typ !== pending.typ) return;
-    setState((s) => (s.key === key ? { ...s, draft: { ...s.draft, text: join(s.draft.text, pending.text) } } : s));
-    setPending(null);
-  }, [pending, key, state.key, typ]);
 
   const parsed = useMemo(() => parseBets(draft.text, { typ, types }), [draft.text, typ, types]);
   const entries = Object.values(parsed.grouped).flat();
@@ -387,20 +379,7 @@ const QueueInsert: React.FC = () => {
       />
 
       <HistoryModal open={history.open} messages={history.messages} onClose={() => setHistory((h) => ({ ...h, open: false }))}
-        draft={
-          game && group
-            ? {
-                draftKey: `${userId}|${date}|${game.gameid}|${group.id}`,
-                openTime: gameTimes(game.description)?.open,
-                typ,
-                onUse: (text, half) => {
-                  setTyp(half);
-                  setPending({ typ: half, text });
-                  setHistory((h) => ({ ...h, open: false }));
-                },
-              }
-            : undefined
-        }
+        onRefresh={showHistory}
       />
 
       <div className="queue-insert__grid">

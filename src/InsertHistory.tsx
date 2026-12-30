@@ -19,20 +19,10 @@ import { ocrBetPairs } from "./utils/ocr";
 import { searchProps } from "./utils/selectSearch";
 import PanaButtons from "./components/PanaButtons";
 import HistoryModal from "./components/HistoryModal";
-import { gameTimes } from "./utils/queue";
+import { fetchMessageHistory, type HistoryMessage } from "./utils/messageHistory";
 import InsertHistoryEditor, { LineIssueKind } from "./InsertHistoryEditor";
 import { useQueueAccess } from "./utils/useQueueAccess";
 import type { EditorView } from "@codemirror/view";
-
-interface GameMessage {
-  id: number;
-  created_at: string;
-  message: string;
-  gameid: number;
-  groupid: number;
-  userid: number;
-  gamedate: string;
-}
 
 // Practice data for the admin test page, which never calls the server.
 const PRACTICE_GAMES = [
@@ -63,7 +53,7 @@ const InsertHistory: React.FC<{ dummy?: boolean }> = ({ dummy = false }) => {
   const [loading, setLoading] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<GameMessage[]>([]);
+  const [messages, setMessages] = useState<HistoryMessage[]>([]);
   const [selectedTyp, setSelectedTyp] = useState<string>(typ || "Open");
   const [games, setGames] = useState<IGame[]>([]);
   const [selectedGame, setSelectedGame] = useState<IGame | null>(null);
@@ -79,7 +69,7 @@ const InsertHistory: React.FC<{ dummy?: boolean }> = ({ dummy = false }) => {
   const [readingLocally, setReadingLocally] = useState(false); // the first local read downloads the reader
   const [dropActive, setDropActive] = useState(false); // an image file is being dragged over the box
   const [cutPercent, setCutPercent] = useState(""); // practice-only: % taken off every parsed amount
-  const [practiceMessages, setPracticeMessages] = useState<GameMessage[]>([]);
+  const [practiceMessages, setPracticeMessages] = useState<HistoryMessage[]>([]);
   const groupRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   // Between midnight and 9 AM, entering numbers is locked unless the selected date is explicitly
@@ -196,18 +186,17 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
     }
     setHistoryLoading(true);
     try {
-      const payload = {
-        gameid: selectedGame?.gameid,
-        userid: userId,
-        groupid: selectedGroup?.id,
-        date: selectedDate,
-      };
-      const response = await apiClient.post("/get/messages", payload);
-      if (response.data) {
-        const sortedMessages = response.data.sort((a: GameMessage, b: GameMessage) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-        setMessages(sortedMessages);
-        setIsOpen(true);
-      }
+      if (!selectedGame || !selectedGroup) return;
+      setMessages(
+        await fetchMessageHistory({
+          userId,
+          gameid: selectedGame.gameid,
+          groupid: selectedGroup.id,
+          date: selectedDate,
+          gamedescription: (selectedGame as { gamedescription?: string }).gamedescription,
+        })
+      );
+      setIsOpen(true);
     } catch (error) {
       console.error("Error fetching history:", error);
       message.error("Failed to fetch history");
@@ -548,25 +537,7 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
         </div>
       )}
 
-      <HistoryModal
-        open={isOpen}
-        messages={messages}
-        onClose={() => setIsOpen(false)}
-        draft={
-          !dummy && selectedGame && selectedGroup
-            ? {
-                draftKey: `${userId}|${selectedDate}|${selectedGame.gameid}|${selectedGroup.id}`,
-                openTime: gameTimes((selectedGame as { gamedescription?: string }).gamedescription)?.open,
-                typ: selectedTyp === "Close" ? "Close" : "Open",
-                onUse: (text, half) => {
-                  setSelectedTyp(half);
-                  setInputValue((prev) => (prev.trim() ? `${prev}\n${text}` : text));
-                  setIsOpen(false);
-                },
-              }
-            : undefined
-        }
-      />
+      <HistoryModal open={isOpen} messages={messages} onClose={() => setIsOpen(false)} onRefresh={getHistory} />
 
       {!dummy && (
       <div className="history-toolbar">

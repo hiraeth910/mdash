@@ -131,9 +131,6 @@
 
 /* Message cards */
 .history-message-card {
-  /* view-only: the saved messages can be read but not selected or copied */
-  user-select: none;
-  -webkit-user-select: none;
   background: var(--gradient-surface) !important;
   color: var(--color-heading) !important;
   border: none !important;
@@ -780,7 +777,21 @@
 .history-message-card.history-message-card--current { outline: 3px solid #fb923c; outline-offset: -3px; }
 .history-message-card--current .history-message-text mark { background: #fb923c; }
 .find-nav { display: inline-flex; align-items: center; gap: 6px; align-self: center; color: var(--color-warning); font-weight: 600; white-space: nowrap; }
-.history-draft__switch { margin-bottom: 8px; }
-.history-draft { display: flex; flex-direction: column; gap: 8px; }
-.history-draft__text { font-family: monospace; }
-.history-draft__actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+
+.history-head { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
+.modal-body-content.history-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; max-height: 62vh; padding-right: 6px; }
+.history-column { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.history-column__head { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 2; background: var(--color-surface); padding: 6px 2px; }
+.history-column__head h4 { margin: 0; color: var(--color-heading); }
+.history-column .history-message-card { padding: 8px 10px; }
+.history-column .history-message-card footer { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; color: var(--color-text-muted); font-size: 0.8rem; }
+/* the box sits exactly over a copy of its text, which gives it its height and shows the marks */
+.history-edit { position: relative; }
+.history-edit__marks,
+.history-edit textarea { font: 0.9rem/1.45 monospace; padding: 6px 8px; margin: 0; border: 1px solid transparent; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; box-sizing: border-box; }
+.history-edit__marks { color: transparent; min-height: 2.6em; }
+.history-edit__marks mark { color: transparent; }
+.history-edit textarea { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; overflow: hidden; background: transparent; color: var(--color-heading); border-color: var(--color-border); border-radius: 8px; }
+.history-edit textarea:focus { outline: none; border-color: var(--color-primary); }
+.history-message-card--current .history-edit mark { background: #fb923c; }
+.history-edit mark { background: rgba(253, 224, 71, 0.45); }
