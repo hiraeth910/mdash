@@ -1586,9 +1586,12 @@ body.drag-selecting,
 .day-sheet__line .ant-select { width: 130px; flex: none; }
 .day-sheet__line--strong { font-weight: 700; border-top: 1px solid var(--color-border); padding-top: 8px; }
 .day-sheet__negative { color: var(--color-danger); }
-.sheet-kind.ant-segmented { background: var(--color-surface); border: 1px solid var(--color-border); margin-bottom: 12px; }
-.sheet-kind .ant-segmented-item { color: var(--color-text-muted); }
-.sheet-kind .ant-segmented-item-selected, .sheet-kind .ant-segmented-thumb { background: var(--gradient-primary); color: var(--color-heading); font-weight: 600; }
 .day-sheet .ant-btn-dashed { background: transparent; border-color: var(--color-border); color: var(--color-primary); flex: none; }
 .day-sheet__line .ant-select { width: 100px; }
 .day-sheet__line .ant-input-number { width: 120px; }
+.sheets { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.sheets > section { flex: 1 1 340px; min-width: 0; max-width: 640px; }
+.sheets__title { color: var(--color-heading); margin: 8px 16px; }
+.sheets { padding: 0 16px; }
+.sheets__title { margin-left: 0; margin-right: 0; }
+.sheets .sheet-tab { padding-left: 0; padding-right: 0; }

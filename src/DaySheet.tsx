@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { Button, DatePicker, Input, InputNumber, Select, message } from "antd";
-import { DeleteOutlined, DownloadOutlined, PlusOutlined } from "@ant-design/icons";
+import { CopyOutlined, DeleteOutlined, DownloadOutlined, PlusOutlined } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
 import { fmt } from "./utils/settlement";
-import { downloadTableImage, type ImageRow } from "./utils/tableImage";
+import { downloadTableImage, renderTableImage, type ImageRow, type TableImage } from "./utils/tableImage";
 
 interface Row {
   key: string;
@@ -60,7 +60,7 @@ const Page: React.FC<{ date: Dayjs }> = ({ date }) => {
   const finalLabel = final < 0 ? "Final payment" : "Final due";
   const commissionLabel = sheet.commissionIn === "%" ? `Commission ${sheet.commission || 0}%` : "Commission";
 
-  const download = () => {
+  const image = (): TableImage => {
     const line = (label: string, value: number, extra: Partial<ImageRow> = {}): ImageRow => ({ cells: [label, fmt(value)], ...extra });
     const bold = { bold: true, shaded: true };
     const rows: ImageRow[] = [
@@ -73,13 +73,25 @@ const Page: React.FC<{ date: Dayjs }> = ({ date }) => {
       ...(sheet.old ? [line(sheet.oldType === "due" ? "Old due" : "Old payment", sheet.old)] : []),
       line(finalLabel, final, { ...bold, tone: final < 0 ? "negative" : "positive" }),
     ];
-    downloadTableImage({
+    return {
       title: sheet.title.trim() || "Sheet",
       subtitle: date.format("DD-MM-YYYY"),
       centered: true,
       sections: [{ columns: [{ header: "Game" }, { header: "Total", align: "right" }], rows }],
       fileName: `${(sheet.title.trim() || "Sheet").replace(/[^\w\- ]+/g, "")}_${day}.png`,
-    }).catch(() => message.error("Could not create the image"));
+    };
+  };
+  const download = () => {
+    downloadTableImage(image()).catch(() => message.error("Could not create the image"));
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": renderTableImage(image()) })]);
+      message.success("Image copied. Paste it where you want to send it.");
+    } catch {
+      download();
+      message.info("Couldn't copy the image here, so it was downloaded instead.");
+    }
   };
 
   const amount = (value: number | null, onChange: (v: number | null) => void, label: string) => (
@@ -137,7 +149,10 @@ const Page: React.FC<{ date: Dayjs }> = ({ date }) => {
       </div>
       {result(finalLabel, final, true)}
       <div className="day-sheet__line">
-        <Button type="primary" icon={<DownloadOutlined />} onClick={download}>
+        <Button type="primary" icon={<CopyOutlined />} onClick={copy}>
+          Copy image
+        </Button>
+        <Button icon={<DownloadOutlined />} onClick={download}>
           Download image
         </Button>
         <Button onClick={() => setSheet(empty())}>Clear</Button>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Button, Input, Segmented } from "antd";
+import { Button, Input } from "antd";
 import DaySheet from "./DaySheet";
 import BillTable, { type BillRow } from "./BillTable";
 
@@ -75,17 +75,18 @@ const BillSheet: React.FC = () => {
   );
 };
 
-// Two kinds of sheet: the free-form bill, and a day's game totals with commission and payment.
-const SheetTab: React.FC = () => {
-  const [kind, setKind] = useState<"day" | "bill">("day");
-  return (
-    <>
-      <div className="sheet-tab">
-        <Segmented<"day" | "bill"> className="sheet-kind" value={kind} onChange={setKind} options={[{ value: "day", label: "Day sheet" }, { value: "bill", label: "Bill" }]} />
-      </div>
-      {kind === "day" ? <DaySheet /> : <BillSheet />}
-    </>
-  );
-};
+// Both kinds of sheet, one beside the other: a day's game totals, and the free-form bill.
+const SheetTab: React.FC = () => (
+  <div className="sheets">
+    <section>
+      <h3 className="sheets__title">Day sheet</h3>
+      <DaySheet />
+    </section>
+    <section>
+      <h3 className="sheets__title">Bill</h3>
+      <BillSheet />
+    </section>
+  </div>
+);
 
 export default SheetTab;
