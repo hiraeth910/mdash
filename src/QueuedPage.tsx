@@ -12,6 +12,8 @@ const QueuedPage: React.FC = () => {
   useDocumentTitle("Group assignments");
   const assignments = useAssignments();
   const [search, setSearch] = useState("");
+  // WhatsApp groups this user has assigned; a group with two games counts once
+  const subscribed = new Set(assignments.list.filter((a) => a.gameid !== null).map((a) => a.source_group)).size;
   return (
     <div className="queued-page">
       <div className="insert-history-page queued-nav">
@@ -19,6 +21,9 @@ const QueuedPage: React.FC = () => {
       </div>
       <div className="queued-toolbar">
         <h2>Group assignments</h2>
+        <span className="queued-count">
+          {subscribed} group{subscribed === 1 ? "" : "s"} subscribed
+        </span>
         <AssignmentTransfer assignments={assignments} />
         <Input
           className="queued-assign__search"
