@@ -34,3 +34,7 @@
 .insert-history-page.queued-nav { min-height: 0; padding: 0; background: none; }
 
 .queue-insert__tabs { margin-bottom: 10px; }
+.queue-insert__tabs.ant-segmented { background: var(--color-surface); border: 1px solid var(--color-border); }
+.queue-insert__tabs .ant-segmented-item { color: var(--color-text-muted); }
+.queue-insert__tabs .ant-segmented-item-selected { background: var(--gradient-primary); color: var(--color-heading); font-weight: 600; }
+.queue-insert__tabs .ant-segmented-thumb { background: var(--gradient-primary); }
