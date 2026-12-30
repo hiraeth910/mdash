@@ -38,11 +38,23 @@ const copy = async (text: string) => {
   }
 };
 
-// the text behind an editable box again, with the searched words marked
-const marked = (text: string, terms: string[]) => {
-  if (!terms.length) return text;
+// the text split at the searched words: every second part is a match
+const split = (text: string, terms: string[]) => {
   const escaped = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  return text.split(new RegExp(`(${escaped.join("|")})`, "gi")).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part));
+  return text.split(new RegExp(`(${escaped.join("|")})`, "gi"));
+};
+// the text behind an editable box again, with the matches marked; "current" is the one the arrows are on
+const marked = (text: string, terms: string[], current: number) => {
+  if (!terms.length) return text;
+  return split(text, terms).map((part, i) =>
+    i % 2 ? (
+      <mark key={i} className={(i - 1) / 2 === current ? "history-mark--current" : undefined}>
+        {part}
+      </mark>
+    ) : (
+      part
+    )
+  );
 };
 
 // The saved messages of a game, group and day for the selected half. Each can be edited and
@@ -90,19 +102,21 @@ const HistoryModal: React.FC<Props> = ({ open, messages: all, typ, onClose, onRe
   // every typed or pasted line must be in the message; nothing is hidden
   const searched = termsOf(search);
   const matches = (text: string) => searched.length > 0 && searched.every((t) => text.toLowerCase().includes(t.toLowerCase()));
-  const hits = messages.filter((m) => matches(textOf(m)));
+  // every occurrence is a match, in reading order: [message, which occurrence in it]
+  const hits = messages.flatMap((m) =>
+    matches(textOf(m)) ? Array.from({ length: (split(textOf(m), searched).length - 1) / 2 }, (_, n) => ({ id: m.id, n })) : []
+  );
   const [cursor, setCursor] = useState(0);
   useEffect(() => setCursor(0), [search, messages]);
   const at = hits.length ? Math.min(cursor, hits.length - 1) : 0;
-  const current = hits[at]?.id;
+  const current = hits[at];
   const step = (by: 1 | -1) => hits.length && setCursor((at + by + hits.length) % hits.length);
   // bring the current match into view inside the list
   useEffect(() => {
     const box = list.current;
-    const card = box?.querySelector<HTMLElement>(".history-message-card--current");
-    const target = card?.querySelector("mark") ?? card;
+    const target = box?.querySelector<HTMLElement>(".history-mark--current");
     if (box && target) box.scrollTop += target.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
-  }, [current, search, messages]);
+  }, [current?.id, current?.n, search, messages]);
 
   const edited = Object.keys(edits).length;
   const refreshButton = (
@@ -138,7 +152,7 @@ const HistoryModal: React.FC<Props> = ({ open, messages: all, typ, onClose, onRe
         <div className="history-search__count">
           <FindNav count={hits.length} index={at} onStep={step} />
           <span>
-            in {messages.length} message{messages.length === 1 ? "" : "s"}
+            matches in {new Set(hits.map((h) => h.id)).size} of {messages.length} message{messages.length === 1 ? "" : "s"}
           </span>
         </div>
       )}
@@ -157,10 +171,10 @@ const HistoryModal: React.FC<Props> = ({ open, messages: all, typ, onClose, onRe
             const text = textOf(m);
             const hit = matches(text);
             return (
-              <article key={m.id} className={`history-message-card${hit ? " history-message-card--hit" : ""}${m.id === current ? " history-message-card--current" : ""}`}>
+              <article key={m.id} className={`history-message-card${hit ? " history-message-card--hit" : ""}${m.id === current?.id ? " history-message-card--current" : ""}`}>
                 <div className="history-edit">
                   <div className="history-edit__marks" aria-hidden>
-                    {marked(text, hit ? searched : [])}
+                    {marked(text, hit ? searched : [], m.id === current?.id ? current.n : -1)}
                     {"\u200b"}
                   </div>
                   <textarea value={text} onChange={(e) => edit(m.id, e.target.value)} aria-label={`${typ} message saved at ${dayjs(m.created_at).format("hh:mm A")}`} spellCheck={false} />

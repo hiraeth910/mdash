@@ -793,5 +793,12 @@
 .history-edit__marks mark { color: transparent; }
 .history-edit textarea { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; overflow: hidden; background: transparent; color: var(--color-heading); border-color: var(--color-border); border-radius: 8px; }
 .history-edit textarea:focus { outline: none; border-color: var(--color-primary); }
-.history-message-card--current .history-edit mark { background: #fb923c; }
+.history-edit mark.history-mark--current { background: #fb923c; }
 .history-edit mark { background: rgba(253, 224, 71, 0.45); }
+
+/* the box's scrollbar is always there, not only while scrolling */
+.insert-history-page .input-editor .cm-scroller { overflow-y: scroll; scrollbar-width: auto; scrollbar-color: var(--color-primary) rgba(128, 128, 128, 0.18); }
+/* Safari, which ignores scrollbar-color */
+.insert-history-page .input-editor .cm-scroller::-webkit-scrollbar { width: 12px; }
+.insert-history-page .input-editor .cm-scroller::-webkit-scrollbar-thumb { background: var(--color-primary); border-radius: 6px; }
+.insert-history-page .input-editor .cm-scroller::-webkit-scrollbar-track { background: rgba(128, 128, 128, 0.18); }
