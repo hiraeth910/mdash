@@ -5,6 +5,7 @@ import { PauseOutlined, CaretRightOutlined } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
 import InsertHistoryEditor, { type LineIssueKind } from "./InsertHistoryEditor";
 import { useAssignments } from "./QueuedGroups";
+import QueueSearch from "./QueueSearch";
 import { apiClient } from "./utils/api";
 import { businessDate, gameTimes, slotOf, type Typ } from "./utils/queue";
 import { HEADER_RE, mappingFor, parseBets, type BetType } from "./utils/betParser";
@@ -33,7 +34,7 @@ interface Draft {
 const EMPTY: Draft = { text: "", ids: [] };
 type Kind = "Messages" | "Images";
 // the server stores a picture's bets between these marker lines
-const kindOf = (e: Entry): Kind => (/^====== image(-\d+)? ======/.test(e.text) ? "Images" : "Messages");
+const kindOf = (e: { text: string }): Kind => (/^====== image(-\d+)? ======/.test(e.text) ? "Images" : "Messages");
 // Boxes are held in memory only: switching tabs or pages keeps your edits, but a reload rebuilds each
 // box from the server. Only Update counts as done, never merely having been shown.
 const drafts = new Map<string, Draft>();
@@ -278,6 +279,23 @@ const QueueInsert: React.FC = () => {
         <Button type={paused ? "primary" : "default"} icon={paused ? <CaretRightOutlined /> : <PauseOutlined />} onClick={() => setPaused((p) => !p)} disabled={!source}>
           {paused ? "Resume" : "Pause"}
         </Button>
+        <QueueSearch
+          date={date}
+          source={source}
+          place={(found) => {
+            const slot = slotOf(games.current, found.at);
+            const name = games.current.find((g) => g.gameid === slot?.gameid)?.name.trim();
+            return [name, slot?.typ, kindOf(found)].filter(Boolean).join(" · ");
+          }}
+          onOpen={(found) => {
+            const slot = slotOf(games.current, found.at);
+            if (slot) {
+              setGameid(slot.gameid);
+              setTyp(slot.typ);
+            }
+            setKind(kindOf(found));
+          }}
+        />
         {paused ? <Tag color="orange">Paused · {state.waiting} waiting</Tag> : <Tag color="green">Live</Tag>}
       </div>
       <p className="queued-times">

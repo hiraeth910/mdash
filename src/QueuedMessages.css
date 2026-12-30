@@ -54,3 +54,6 @@
 .queued-transfer__note--change { color: var(--color-warning); }
 .queued-transfer__note--same { color: var(--color-text-muted); }
 .queued-transfer__note--error { color: var(--color-danger); }
+.queue-viewer__item:disabled { cursor: default; opacity: 0.7; }
+.queued-search__text { display: flex; flex-direction: column; font-family: monospace; white-space: pre-wrap; word-break: break-word; }
+.queued-search__text mark { background: var(--color-warning); color: #000; border-radius: 2px; }
