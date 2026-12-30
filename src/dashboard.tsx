@@ -527,6 +527,15 @@ const Dashboard: React.FC = () => {
           />
           <Button
             onClick={() => {
+              setSelectedDate(dayjs().format("YYYY-MM-DD"));
+              setOldAmount(null);
+              setLdPercent(null);
+            }}
+          >
+            Today
+          </Button>
+          <Button
+            onClick={() => {
               setSelectedDate(dayjs().subtract(1, "day").format("YYYY-MM-DD"));
               setOldAmount(null);
               setLdPercent(null);

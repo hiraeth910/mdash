@@ -552,6 +552,7 @@ const SummaryDashboard: React.FC = () => {
             format="DD-MM-YYYY"
             onChange={(date) => setSelectedDate(date?.format("YYYY-MM-DD") || selectedDate)}
           />
+          <Button onClick={() => setSelectedDate(dayjs().format("YYYY-MM-DD"))}>Today</Button>
           <Button onClick={() => setSelectedDate(dayjs().subtract(1, "day").format("YYYY-MM-DD"))}>Yesterday</Button>
           <Button type="primary" onClick={exportToCSV}>
             Download CSV
