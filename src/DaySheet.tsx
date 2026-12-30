@@ -14,21 +14,20 @@ interface Sheet {
   title: string;
   rows: Row[];
   commission: number | null;
-  commissionIn: "%" | "amount";
   payment: number | null;
   oldType: "due" | "payment";
   old: number | null;
 }
 
 const newRow = (): Row => ({ key: `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: "", total: null });
-const empty = (): Sheet => ({ title: "", rows: [newRow()], commission: null, commissionIn: "%", payment: null, oldType: "due", old: null });
+const empty = (): Sheet => ({ title: "", rows: [newRow()], commission: null, payment: null, oldType: "due", old: null });
 const round2 = (v: number) => Math.round(v * 100) / 100;
 const storeKey = (date: string) => `commission-sheet:${date}`;
 
 const load = (date: string): Sheet => {
   try {
     const saved = JSON.parse(localStorage.getItem(storeKey(date)) || "null");
-    if (saved && Array.isArray(saved.rows)) return { ...empty(), ...saved };
+    if (saved && Array.isArray(saved.rows)) return { ...empty(), ...saved, ...(saved.commissionIn === "amount" ? { commission: null, commissionIn: undefined } : {}) };
   } catch {
     // start with an empty sheet
   }
@@ -51,14 +50,14 @@ const Page: React.FC<{ date: Dayjs }> = ({ date }) => {
   }, [day, sheet]);
 
   const total = round2(sheet.rows.reduce((sum, r) => sum + (r.total || 0), 0));
-  const commission = sheet.commissionIn === "%" ? round2((total * (sheet.commission || 0)) / 100) : sheet.commission || 0;
+  const commission = round2((total * (sheet.commission || 0)) / 100);
   const remaining = round2(total - commission);
   const balance = round2(remaining - (sheet.payment || 0));
   // a due adds to the final, a payment takes away from it
   const final = round2(balance + (sheet.oldType === "due" ? 1 : -1) * (sheet.old || 0));
   const balanceLabel = balance < 0 ? "Payment" : "Due";
   const finalLabel = final < 0 ? "Final payment" : "Final due";
-  const commissionLabel = sheet.commissionIn === "%" ? `Commission ${sheet.commission || 0}%` : "Commission";
+  const commissionLabel = `Commission ${sheet.commission || 0}%`;
 
   const image = (): TableImage => {
     const line = (label: string, value: number, extra: Partial<ImageRow> = {}): ImageRow => ({ cells: [label, fmt(value)], ...extra });
@@ -120,14 +119,8 @@ const Page: React.FC<{ date: Dayjs }> = ({ date }) => {
       {result("Total", total, true)}
       <div className="day-sheet__line">
         <span>Commission</span>
-        <Select<Sheet["commissionIn"]>
-          value={sheet.commissionIn}
-          onChange={(v) => set({ commissionIn: v })}
-          options={[{ value: "%", label: "%" }, { value: "amount", label: "Amount" }]}
-          aria-label="Commission as"
-          getPopupContainer={() => document.body}
-        />
-        {amount(sheet.commission, (v) => set({ commission: v }), "Commission")}
+        {amount(sheet.commission, (v) => set({ commission: v }), "Commission percentage")}
+        <span>%</span>
       </div>
       {result("Commission taken off", commission)}
       {result("Remaining", remaining, true)}
