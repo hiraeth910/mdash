@@ -45,3 +45,12 @@
 .queue-insert .input-editor .cm-scroller::-webkit-scrollbar { width: 12px; }
 .queue-insert .input-editor .cm-scroller::-webkit-scrollbar-thumb { background: var(--color-primary); border-radius: 6px; }
 .queue-insert .input-editor .cm-scroller::-webkit-scrollbar-track { background: rgba(128, 128, 128, 0.18); }
+
+.queued-transfer { display: flex; flex-direction: column; gap: 8px; max-height: 65vh; overflow: auto; color: var(--color-text); }
+.queued-transfer textarea { flex: none; font-family: monospace; font-size: 0.8rem; }
+.queued-transfer__row { display: flex; gap: 6px; align-items: baseline; flex: none; }
+.queued-transfer__note { font-size: 0.75rem; border: 1px solid currentColor; border-radius: 6px; padding: 0 6px; }
+.queued-transfer__note--new { color: var(--color-primary); }
+.queued-transfer__note--change { color: var(--color-warning); }
+.queued-transfer__note--same { color: var(--color-text-muted); }
+.queued-transfer__note--error { color: var(--color-danger); }

@@ -66,11 +66,11 @@ export function useAssignments() {
     }
   };
 
-  return { list, games, groups, save, remove, hide };
+  return { list, games, groups, reload, save, remove, hide };
 }
 
 // games on one WhatsApp group must not overlap; a day starts at 1am
-const overlaps = (a?: string, b?: string) => {
+export const overlaps = (a?: string, b?: string) => {
   const span = (d?: string) => {
     const t = gameTimes(d);
     if (!t) return null;
