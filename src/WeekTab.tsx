@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { DatePicker, Select, Spin, Table, message } from "antd";
+import { Button, DatePicker, Select, Spin, Table, message } from "antd";
 import { LoadingOutlined } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
 import { apiClient } from "./utils/api";
@@ -145,9 +145,11 @@ const WeekTab: React.FC<Props> = ({ groups, adminNames }) => {
           format={() => `${monday.format("DD-MM-YYYY")} – ${monday.add(6, "day").format("DD-MM-YYYY")}`}
           disabledDate={(d) => d.isAfter(dayjs(), "day")}
         />
+        <Button onClick={() => setMonday(mondayOf(dayjs()))}>This week</Button>
+        <Button onClick={() => setMonday(lastWeekMonday())}>Last week</Button>
       </div>
       {name === null ? (
-        <p className="day-hint">Pick a group name to see its week (Monday to Sunday) for every group with that name. Showing last week.</p>
+        <p className="day-hint">Pick a group name to see its week (Monday to Sunday) for every group with that name. Showing {days[0].format("DD-MM")} to {days[6].format("DD-MM")}.</p>
       ) : loading ? (
         <div style={{ textAlign: "center", padding: 50 }}>
           <Spin indicator={<LoadingOutlined style={{ fontSize: 48 }} spin />} />
