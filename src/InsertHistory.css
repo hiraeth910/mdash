@@ -766,3 +766,7 @@
   flex: none;
   margin-bottom: 8px;
 }
+
+.history-search { margin-bottom: 8px; }
+.history-search__count { color: var(--color-text-muted); font-size: 0.8rem; margin-bottom: 6px; }
+.history-message-text mark { background: var(--color-warning); color: #000; border-radius: 2px; }

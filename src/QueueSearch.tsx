@@ -22,7 +22,7 @@ interface Props {
 }
 
 // each line typed or pasted is something the message must hold
-const termsOf = (q: string) => q.split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
+export const termsOf = (q: string) => q.split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
 
 // the lines holding the search text, or the first few when only the sender matched
 const lines = (text: string, terms: string[]) => {
@@ -31,7 +31,7 @@ const lines = (text: string, terms: string[]) => {
   return (hits.length ? hits : all).slice(0, Math.max(6, terms.length));
 };
 
-const mark = (line: string, terms: string[]) => {
+export const mark = (line: string, terms: string[]) => {
   const term = terms.find((t) => line.toLowerCase().includes(t.toLowerCase()));
   if (!term) return line;
   const at = line.toLowerCase().indexOf(term.toLowerCase());

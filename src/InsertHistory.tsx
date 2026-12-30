@@ -18,6 +18,7 @@ import { compressForUpload } from "./utils/imageCompress";
 import { ocrBetPairs } from "./utils/ocr";
 import { searchProps } from "./utils/selectSearch";
 import PanaButtons from "./components/PanaButtons";
+import { mark, termsOf } from "./QueueSearch";
 import InsertHistoryEditor, { LineIssueKind } from "./InsertHistoryEditor";
 import { useQueueAccess } from "./utils/useQueueAccess";
 import type { EditorView } from "@codemirror/view";
@@ -61,7 +62,14 @@ const InsertHistory: React.FC<{ dummy?: boolean }> = ({ dummy = false }) => {
   const [loading, setLoading] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [historySearch, setHistorySearch] = useState("");
   const [messages, setMessages] = useState<GameMessage[]>([]);
+  // every typed or pasted line must be in the message
+  const searched = termsOf(historySearch);
+  const found = messages.filter((m) => searched.every((t) => m.message.toLowerCase().includes(t.toLowerCase())));
+  useEffect(() => {
+    if (!isOpen) setHistorySearch("");
+  }, [isOpen]);
   const [selectedTyp, setSelectedTyp] = useState<string>(typ || "Open");
   const [games, setGames] = useState<IGame[]>([]);
   const [selectedGame, setSelectedGame] = useState<IGame | null>(null);
@@ -547,15 +555,29 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
       )}
 
       <Modal title={<span className="modal-title">Insert History</span>} open={isOpen} onCancel={() => setIsOpen(false)} footer={null} centered width={600}>
+        <Input.TextArea
+          allowClear
+          value={historySearch}
+          onChange={(e) => setHistorySearch(e.target.value)}
+          placeholder="Search: number, amount or text (several lines work too)"
+          autoSize={{ minRows: 1, maxRows: 5 }}
+          aria-label="Search history"
+          className="history-search"
+        />
+        {searched.length > 0 && (
+          <div className="history-search__count">
+            {found.length} of {messages.length} message{messages.length === 1 ? "" : "s"}
+          </div>
+        )}
         <div className="modal-body-content h-96 overflow-y-auto flex flex-col gap-2 p-2" onCopy={(e) => e.preventDefault()} onCut={(e) => e.preventDefault()} onContextMenu={(e) => e.preventDefault()}>
-          {messages.map((msg) => (
+          {found.map((msg) => (
             <Card key={msg.id} className="history-message-card">
               <Card.Meta
                 title={
                   <div className="history-message-text">
-                            {msg.message.replace(/\r\n/g, '\n').split('\n').map((line, index) => (
-  <div key={index}>{line}</div>
-))}
+                    {msg.message.replace(/\r\n/g, "\n").split("\n").map((line, index) => (
+                      <div key={index}>{searched.length > 0 ? mark(line, searched) : line}</div>
+                    ))}
                   </div>
                 }
                 description={dayjs(msg.created_at).format("hh:mm A")}
