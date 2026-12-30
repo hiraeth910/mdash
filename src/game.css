@@ -374,3 +374,7 @@ body {
     margin-bottom: 1rem;
   }
 }
+.game-holiday { color: var(--color-warning); font-weight: 600; margin: 4px 0 0; }
+.holiday-table { width: 100%; border-collapse: collapse; }
+.holiday-table th { text-align: left; padding: 4px 10px 4px 0; color: var(--color-heading); white-space: nowrap; font-weight: 600; }
+.holiday-table td { padding: 4px 0; width: 100%; }

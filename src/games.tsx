@@ -8,6 +8,7 @@ import { isAdminRole } from "./utils/session";
 import { apiClient } from "./utils/api";
 import { getGames, invalidateGamesCache } from "./utils/gamesCache";
 import "./game.css";
+import GameHolidays, { fetchHolidays, type Holidays } from "./GameHolidays";
 import { checkAuthAndHandleLogout } from "./authcheck";
 
 
@@ -70,6 +71,16 @@ const [dbClosePana, setDbClosePana] = useState<string>("");
   }, []);
   const today = now.format("YYYY-MM-DD");
 
+  // games closed every such weekday: no result is expected from them
+  const [holidays, setHolidays] = useState<Holidays>({});
+  const [holidaysOpen, setHolidaysOpen] = useState(false);
+  useEffect(() => {
+    fetchHolidays()
+      .then(setHolidays)
+      .catch(() => message.error("Failed to load the holidays"));
+  }, []);
+  const closedOn = (gameid: number, date: string) => !!holidays[dayjs(date).day()]?.includes(gameid);
+
   // Each game's result for today, fetched once the game list and the date are known and kept
   // current after a result is saved (fetchGames() -> this effect re-runs) or at midnight (today
   // changes). Keyed by gameid; undefined means "not fetched yet", null fields mean "no result".
@@ -100,6 +111,7 @@ const [dbClosePana, setDbClosePana] = useState<string>("");
   // close takes priority over open since it's the more overdue state. Neither flag once both
   // sides are in (or before their time).
   const gameStatus = (game: IGame): "missing-open" | "missing-close" | null => {
+    if (closedOn(game.gameid, today)) return null;
     const [openTime, closeTime] = game.gamedescription.split("-");
     const result = resultsByGame[game.gameid];
     const pastTime = (t: string) => !!t && now.isAfter(dayjs(`${today} ${t}`, "YYYY-MM-DD HH:mm"));
@@ -338,6 +350,9 @@ if (name === "open_pana")  setOpenPana(value);
             <Button type="primary" icon={<PlusCircleOutlined />} onClick={openAddGameModal}>
               Add Game
             </Button>
+            <Button className="btn-ghost btn-responsive" onClick={() => setHolidaysOpen(true)}>
+              Weekly holidays
+            </Button>
           </div>
         )}
         <div className="games-layout">
@@ -363,6 +378,7 @@ if (name === "open_pana")  setOpenPana(value);
                         <h4>{game.gamename}</h4>
                         <p>{formatTime(openTime)} - {formatTime(closeTime)}</p>
                         {resultsLine(game)}
+                        {closedOn(game.gameid, today) && <p className="game-holiday">Holiday today</p>}
                       </div>
                       <div className="game-buttons">
                         <Button
@@ -411,6 +427,7 @@ if (name === "open_pana")  setOpenPana(value);
                         <h4>{game.gamename}</h4>
                         <p>{formatTime(openTime)} - {formatTime(closeTime)}</p>
                         {resultsLine(game)}
+                        {closedOn(game.gameid, today) && <p className="game-holiday">Holiday today</p>}
                       </div>
                       <div className="game-buttons">
                         <Button
@@ -441,6 +458,8 @@ if (name === "open_pana")  setOpenPana(value);
 
 
         </div>
+
+        <GameHolidays open={holidaysOpen} games={games} holidays={holidays} onClose={() => setHolidaysOpen(false)} onSaved={setHolidays} />
 
         <Modal
           title={<span style={{ color: 'var(--color-heading)' }}>{isEditing ? "Edit Game" : "Add New Game"}</span>}
@@ -501,6 +520,9 @@ title={
           okButtonProps={{ disabled: resultSaveDisabled }}
         >
           <div style={{ color: 'var(--color-text)' }}>
+            {selectedGame && resultDate && closedOn(selectedGame.gameid, resultDate) && (
+              <p className="game-holiday">{selectedGame.gamename.trim()} is a holiday on this day.</p>
+            )}
             <label>Game Date</label>
        <DatePicker
   value={resultDate ? dayjs(resultDate) : null}
