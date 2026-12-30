@@ -21,6 +21,7 @@ import PanaButtons from "./components/PanaButtons";
 import HistoryModal from "./components/HistoryModal";
 import { fetchMessageHistory, type HistoryMessage } from "./utils/messageHistory";
 import InsertHistoryEditor, { LineIssueKind } from "./InsertHistoryEditor";
+import { useHolidays } from "./utils/useHolidays";
 import { useQueueAccess } from "./utils/useQueueAccess";
 import type { EditorView } from "@codemirror/view";
 
@@ -82,7 +83,13 @@ const InsertHistory: React.FC<{ dummy?: boolean }> = ({ dummy = false }) => {
   }, []);
   const realYesterday = dayjs(nowTick).subtract(1, "day").format("YYYY-MM-DD");
   const dayLocked = !dummy && dayjs(nowTick).hour() < 9 && selectedDate !== realYesterday;
-  const dayLockMessage = "New day started — pick Yesterday's date to keep adding last night's numbers. Locked until 9:00 AM.";
+  const closedOn = useHolidays();
+  const holiday = !dummy && closedOn(selectedGame?.gameid, selectedDate);
+  // nothing can be entered while either applies
+  const locked = dayLocked || holiday;
+  const lockMessage = holiday
+    ? `Holiday — ${selectedGame?.gamename.trim()} is closed on ${dayjs(selectedDate).format("dddd")}s. Nothing can be entered for it.`
+    : "New day started — pick Yesterday's date to keep adding last night's numbers. Locked until 9:00 AM.";
 
   useEffect(() => {
     const fetchGamesAndGroups = async () => {
@@ -390,8 +397,8 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
 
   // ---------- Submit ----------
   const handleSubmit = async () => {
-    if (dayLocked) {
-      message.error(dayLockMessage);
+    if (locked) {
+      message.error(lockMessage);
       return;
     }
     if (!selectedGame || !selectedGroup) {
@@ -618,8 +625,8 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
         {/* Left Input Section */}
         <div className="input-section">
           <div
-            className={`input-shell ${invalidLines.length > 0 ? "input-shell--error" : ""} ${dropActive ? "input-shell--drop" : ""} ${dayLocked ? "input-shell--locked" : ""}`}
-            data-blocker={dayLocked ? dayLockMessage : undefined}
+            className={`input-shell ${invalidLines.length > 0 ? "input-shell--error" : ""} ${dropActive ? "input-shell--drop" : ""} ${locked ? "input-shell--locked" : ""}`}
+            data-blocker={locked ? lockMessage : undefined}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
@@ -630,19 +637,19 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
               issueMap={issueMap}
               onPasteImages={readInBox}
               className="input-editor"
-              disabled={dayLocked}
+              disabled={locked}
             />
           </div>
 
           <Button
             className="btn-ghost btn-responsive"
             onClick={handlePasteButtonClick}
-            disabled={extractingImages || dayLocked}
+            disabled={extractingImages || locked}
           >
             Paste image (ChatGPT)
           </Button>
 
-          <PanaButtons disabled={dayLocked} onInsert={insertPana} />
+          <PanaButtons disabled={locked} onInsert={insertPana} />
 
           {dummy && (
             <div className="cut-percent-row">
@@ -682,7 +689,7 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
           </div>
 
           {!dummy && (
-          <Button type="primary" className="btn-responsive" onClick={handleSubmit} loading={loading} disabled={isBlocked || dayLocked}>
+          <Button type="primary" className="btn-responsive" onClick={handleSubmit} loading={loading} disabled={isBlocked || locked}>
             Update
           </Button>
           )}

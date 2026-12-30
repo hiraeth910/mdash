@@ -8,6 +8,7 @@ import { useAssignments } from "./QueuedGroups";
 import QueueSearch from "./QueueSearch";
 import HistoryModal, { type HistoryMessage } from "./components/HistoryModal";
 import { fetchMessageHistory } from "./utils/messageHistory";
+import { useHolidays } from "./utils/useHolidays";
 import PanaButtons from "./components/PanaButtons";
 import { apiClient } from "./utils/api";
 import { businessDate, gameTimes, slotOf, type Typ } from "./utils/queue";
@@ -108,6 +109,9 @@ const QueueInsert: React.FC = () => {
   const game = assigned.find((g) => g.gameid === gameid);
   const group = assignments.groups.find((g) => g.id === game?.groupid);
   const description = game?.description;
+  const closedOn = useHolidays();
+  const holiday = closedOn(game?.gameid, date);
+  const holidayMessage = holiday ? `Holiday — ${game?.name.trim()} is closed on ${day.format("dddd")}s. Nothing can be entered for it.` : null;
 
   useEffect(() => {
     apiClient
@@ -279,7 +283,9 @@ const QueueInsert: React.FC = () => {
   const lastSaved = server.key === `${date}|${source}` ? server.saved.find((c) => c.gameid === gameid && c.typ === (kind === "Images" ? `${typ} images` : typ)) : undefined;
 
   // why Update is greyed out
-  const blocked = !source
+  const blocked = holidayMessage
+    ? holidayMessage
+    : !source
     ? "Choose a WhatsApp group."
     : !game || !group
       ? "Choose a game. If none is listed, assign this group under Group assignments."
@@ -384,10 +390,10 @@ const QueueInsert: React.FC = () => {
 
       <div className="queue-insert__grid">
         <div className="input-section">
-          <div className={`input-shell ${parsed.invalids.length > 0 ? "input-shell--error" : ""}`}>
-            <InsertHistoryEditor key={key ?? "none"} reveal={reveal?.key === key ? reveal : null} value={draft.text} onValueChange={(value) => setText(value)} issueMap={issueMap} onPasteImages={() => undefined} className="input-editor" disabled={!source} />
+          <div className={`input-shell ${parsed.invalids.length > 0 ? "input-shell--error" : ""} ${holiday ? "input-shell--locked" : ""}`} data-blocker={holidayMessage ?? undefined}>
+            <InsertHistoryEditor key={key ?? "none"} reveal={reveal?.key === key ? reveal : null} value={draft.text} onValueChange={(value) => setText(value)} issueMap={issueMap} onPasteImages={() => undefined} className="input-editor" disabled={!source || holiday} />
           </div>
-          <PanaButtons disabled={!key} onInsert={insertLine} />
+          <PanaButtons disabled={!key || holiday} onInsert={insertLine} />
           <div className="entry-total">
             <span>Total</span>
             <strong>{new Intl.NumberFormat("en-IN").format(total)}</strong>
