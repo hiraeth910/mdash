@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Button, Input } from "antd";
-import dayjs from "dayjs";
+import { Button, Input, Segmented } from "antd";
+import DaySheet from "./DaySheet";
 import BillTable, { type BillRow } from "./BillTable";
 
 const STORAGE_KEY = "day-sheet";
@@ -26,7 +26,7 @@ const load = (): Saved => {
 
 // A free-form bill: rows with any name and amount, then the usual closing lines (total, L/D, old
 // due/payment, final). The sheet is kept in this browser so a refresh does not lose it.
-const SheetTab: React.FC = () => {
+const BillSheet: React.FC = () => {
   const [initial] = useState(load);
   const [title, setTitle] = useState(initial.title);
   const [rows, setRows] = useState<BillRow[]>(initial.rows);
@@ -38,8 +38,6 @@ const SheetTab: React.FC = () => {
       // keeping the sheet is a convenience
     }
   }, [title, rows]);
-
-  const today = dayjs().format("DD-MM-YYYY");
 
   return (
     <div className="sheet-tab">
@@ -70,11 +68,23 @@ const SheetTab: React.FC = () => {
           onRemove={(key) => setRows((rs) => rs.filter((r) => r.key !== key))}
           onAdd={() => setRows((rs) => [...rs, { key: newKey(), label: "", amount: 0 }])}
           imageTitle={title.trim() || "Bill"}
-          imageSubtitle={today}
-          fileName={`${(title.trim() || "Bill").replace(/[^\w\- ]+/g, "")}_${today}.png`}
+          fileName={`${(title.trim() || "Bill").replace(/[^\w\- ]+/g, "")}.png`}
         />
       </div>
     </div>
+  );
+};
+
+// Two kinds of sheet: the free-form bill, and a day's game totals with commission and payment.
+const SheetTab: React.FC = () => {
+  const [kind, setKind] = useState<"day" | "bill">("day");
+  return (
+    <>
+      <div className="sheet-tab">
+        <Segmented<"day" | "bill"> className="sheet-kind" value={kind} onChange={setKind} options={[{ value: "day", label: "Day sheet" }, { value: "bill", label: "Bill" }]} />
+      </div>
+      {kind === "day" ? <DaySheet /> : <BillSheet />}
+    </>
   );
 };
 

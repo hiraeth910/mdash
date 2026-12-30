@@ -1577,3 +1577,18 @@ body.drag-selecting,
 }
 
 .day-admin-card__rank { width: 64px; flex: none; }
+
+.day-sheet { display: flex; flex-direction: column; gap: 10px; max-width: 520px; margin-top: 14px; color: var(--color-text); }
+.day-sheet__line { display: flex; gap: 8px; align-items: center; }
+.day-sheet__line > span:first-child { flex: 1; }
+.day-sheet__line > .ant-input { flex: 1; min-width: 0; }
+.day-sheet__line .ant-input-number { width: 130px; flex: none; }
+.day-sheet__line .ant-select { width: 130px; flex: none; }
+.day-sheet__line--strong { font-weight: 700; border-top: 1px solid var(--color-border); padding-top: 8px; }
+.day-sheet__negative { color: var(--color-danger); }
+.sheet-kind.ant-segmented { background: var(--color-surface); border: 1px solid var(--color-border); margin-bottom: 12px; }
+.sheet-kind .ant-segmented-item { color: var(--color-text-muted); }
+.sheet-kind .ant-segmented-item-selected, .sheet-kind .ant-segmented-thumb { background: var(--gradient-primary); color: var(--color-heading); font-weight: 600; }
+.day-sheet .ant-btn-dashed { background: transparent; border-color: var(--color-border); color: var(--color-primary); flex: none; }
+.day-sheet__line .ant-select { width: 100px; }
+.day-sheet__line .ant-input-number { width: 120px; }
