@@ -8,7 +8,7 @@ import {
   message,
   Card,
 } from "antd";
-import { EditFilled, DeleteFilled } from "@ant-design/icons";
+import { CopyOutlined, EditFilled, DeleteFilled } from "@ant-design/icons";
 import { Link } from "react-router-dom";
 import { apiClient } from "./utils/api";
 import { useUserStore } from "./store/store";
@@ -214,6 +214,29 @@ const Users: React.FC = () => {
     user.user_name.toLowerCase().includes(searchText.toLowerCase())
   );
 
+  // user name and password together, ready to send to the person
+  const copyLogin = async (record: IUser) => {
+    try {
+      await navigator.clipboard.writeText(`User name: ${record.user_name}\nPassword: ${record.user_password}`);
+      message.success(`Copied the login for ${record.user_name}`);
+    } catch {
+      message.error("Could not copy here");
+    }
+  };
+  // nothing to copy when the server withholds the password (another admin of the account)
+  const copyButton = (record: IUser) =>
+    record.user_password ? (
+      <CopyOutlined
+        role="button"
+        tabIndex={0}
+        aria-label={`Copy login of ${record.user_name}`}
+        title="Copy user name and password"
+        style={{ color: "var(--color-primary)", marginRight: 10, cursor: "pointer" }}
+        onClick={() => copyLogin(record)}
+        onKeyDown={(e) => e.key === "Enter" && copyLogin(record)}
+      />
+    ) : null;
+
   // Define table columns. For groups, simply display a comma‑separated list.
   const columns = [
     {
@@ -254,6 +277,7 @@ const Users: React.FC = () => {
   key: "actions",
   render: (_: unknown, record: IUser): JSX.Element => (
     <>
+      {copyButton(record)}
       <EditFilled
         style={{ color: "#52c41a", marginRight: 10, cursor: "pointer" }}
         onClick={() => handleEdit(record)}
@@ -334,6 +358,7 @@ const Users: React.FC = () => {
                       <>
                         <div><strong>Password:</strong> {user.user_password ?? "—"}</div>
                         <div style={{ display: 'flex', gap: '8px' }}>
+                          {copyButton(user)}
                           <EditFilled
                             style={{ color: "#52c41a", cursor: "pointer" }}
                             onClick={() => handleEdit(user)}
