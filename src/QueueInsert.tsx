@@ -8,7 +8,7 @@ import { useAssignments } from "./QueuedGroups";
 import QueueSearch from "./QueueSearch";
 import { apiClient } from "./utils/api";
 import { businessDate, gameTimes, slotOf, type Typ } from "./utils/queue";
-import { HEADER_RE, mappingFor, parseBets, type BetType } from "./utils/betParser";
+import { HEADER_RE, MESSAGE_END, mappingFor, parseBets, type BetType } from "./utils/betParser";
 import { useUserStore } from "./store/store";
 import { searchProps } from "./utils/selectSearch";
 import { useDocumentTitle } from "./utils/useDocumentTitle";
@@ -158,7 +158,7 @@ const QueueInsert: React.FC = () => {
       };
       const fresh = ofKind.filter((e) => !have.has(e.id) && mine(e.at));
       if (pausedRef.current || fresh.length === 0) return next === s.draft && s.waiting === fresh.length ? s : { ...s, draft: next, waiting: fresh.length };
-      next = { text: fresh.reduce((text, e) => join(text, clean(e.text)), next.text), ids: [...next.ids, ...fresh.map((e) => e.id)] };
+      next = { text: fresh.reduce((text, e) => join(text, `${clean(e.text).replace(/\n+$/, "")}\n${MESSAGE_END}\n`), next.text), ids: [...next.ids, ...fresh.map((e) => e.id)] };
       return { ...s, draft: next, waiting: 0 };
     });
   }, [key, source, date, typ, gameid, gamesKey, kind]);

@@ -40,10 +40,16 @@ export function mappingFor(length: number, typ: string, types: BetType[]) {
     return null;
   }
 
+// put after each queued message in its box; only a divider for the eye
+export const MESSAGE_END = "-".repeat(20);
+const MESSAGE_END_RE = new RegExp(`^[ \\t]*${MESSAGE_END}[ \\t]*$`, "gm");
+
 export function parseBets(input: string, options: { typ: string; types: BetType[]; cutPercent?: number }): ParseResult {
   const { typ, types } = options;
   // picture markers ("====== image-3 ======") are only dividers, their number is not a bet
   input = input.replace(/^[ \t]*=+[ \t]*image(-\d+)?[ \t]*=+[ \t]*$/gim, "======");
+  // blanked rather than read as a dashed line, which would turn a lone number under it into a heading
+  input = input.replace(MESSAGE_END_RE, "");
   const getMapping = (length: number) => mappingFor(length, typ, types);
 
   const isValidNumber = (num: string) => {
