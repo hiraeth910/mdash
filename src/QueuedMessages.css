@@ -57,3 +57,4 @@
 /* a bold line closes each WhatsApp group's block */
 .queued-page .ant-table-tbody > tr.ant-table-row > td { border-bottom: 3px solid #1e1b4b !important; }
 [data-theme="dark"] .queued-page .ant-table-tbody > tr.ant-table-row > td { border-bottom-color: #facc15 !important; }
+[data-theme="light"] .queued-count { background: #fff; border-color: #1e1b4b; color: #1e1b4b; }
