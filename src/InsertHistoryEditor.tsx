@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { BRACKET_END } from "./utils/brackets";
 import { EditorState, StateEffect, StateField, RangeSetBuilder, Extension, Compartment } from "@codemirror/state";
 import {
   EditorView,
@@ -157,7 +158,7 @@ const InsertHistoryEditor: React.FC<InsertHistoryEditorProps> = ({
     // a filter, so it covers paste, a phone keyboard's clipboard button, dropping and typing alike
     const bracketBreaks = EditorState.transactionFilter.of((tr) => {
       if (!breakRef.current || !tr.docChanged || tr.isUserEvent("undo") || tr.isUserEvent("redo")) return tr;
-      const changes = [...tr.newDoc.toString().matchAll(/\)[ \t,.;:\-]*(?=[^\s),.;:\-])/g)].map((m) => ({
+      const changes = [...tr.newDoc.toString().matchAll(BRACKET_END)].map((m) => ({
         from: m.index + 1,
         to: m.index + m[0].length,
         insert: "\n",

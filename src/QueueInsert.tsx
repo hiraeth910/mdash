@@ -9,6 +9,7 @@ import dayjs from "dayjs";
 import InsertHistoryEditor, { type LineIssueKind } from "./InsertHistoryEditor";
 import { useAssignments } from "./QueuedGroups";
 import QueueSearch from "./QueueSearch";
+import { breakAfterBrackets } from "./utils/brackets";
 import HistoryModal, { type HistoryMessage } from "./components/HistoryModal";
 import { fetchMessageHistory } from "./utils/messageHistory";
 import { useHolidays } from "./utils/useHolidays";
@@ -68,11 +69,14 @@ const lastOpen = (): { source: string | null; gameid: number | null; typ: Typ | 
 };
 
 const join = (a: string, b: string) => (a.trim() ? `${a}${a.endsWith("\n") ? "" : "\n"}${b}` : b);
+// done here as well as in the box, so totals and search see messages the way the box shows them
 const clean = (text: string) =>
-  text
-    .split(/\r?\n/)
-    .map((line) => line.replace(HEADER_RE, ""))
-    .join("\n");
+  breakAfterBrackets(
+    text
+      .split(/\r?\n/)
+      .map((line) => line.replace(HEADER_RE, ""))
+      .join("\n")
+  );
 
 // The Insert page fed by one growing document per source group. New messages are added at the end
 // of the box; Pause holds them back while editing.
@@ -402,7 +406,7 @@ const QueueInsert: React.FC = () => {
       <div className="queue-insert__grid">
         <div className="input-section">
           <div className={`input-shell ${parsed.invalids.length > 0 ? "input-shell--error" : ""} ${holiday ? "input-shell--locked" : ""}`} data-blocker={holidayMessage ?? undefined}>
-            <InsertHistoryEditor key={key ?? "none"} reveal={reveal?.key === key ? reveal : null} value={draft.text} onValueChange={(value) => setText(value)} issueMap={issueMap} onPasteImages={() => undefined} className="input-editor" disabled={!source || holiday} />
+            <InsertHistoryEditor breakAfterBrackets key={key ?? "none"} reveal={reveal?.key === key ? reveal : null} value={draft.text} onValueChange={(value) => setText(value)} issueMap={issueMap} onPasteImages={() => undefined} className="input-editor" disabled={!source || holiday} />
           </div>
           <PanaButtons disabled={!key || holiday} onInsert={insertLine} />
           <div className="entry-total">
