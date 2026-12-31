@@ -971,3 +971,33 @@ button:focus-visible {
     visibility: hidden;
   }
 }
+
+/* antd's own light defaults, which glare in dark mode: tables (the virtual ones use divs, so the
+   cell rules elsewhere miss them), selected rows, dropdown menus, tags and toasts */
+.ant-table-wrapper .ant-table-tbody .ant-table-row:not(.search-hit):not(.search-current):hover > .ant-table-cell,
+.ant-table-wrapper .ant-table-tbody .ant-table-row:not(.search-hit):not(.search-current) > .ant-table-cell.ant-table-cell-row-hover {
+  background: rgba(62, 207, 142, 0.14) !important;
+  color: var(--color-text) !important;
+}
+.ant-table-wrapper .ant-table-tbody .ant-table-row.ant-table-row-selected > .ant-table-cell {
+  background: var(--color-primary-10) !important;
+  color: var(--color-text) !important;
+}
+.ant-dropdown .ant-dropdown-menu {
+  background: var(--color-surface-muted) !important;
+}
+.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item {
+  color: var(--color-text) !important;
+}
+.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item:hover,
+.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item-active {
+  background: var(--color-primary-10) !important;
+}
+.ant-select-multiple .ant-select-selection-item {
+  background: var(--color-primary-10) !important;
+  color: var(--color-text) !important;
+}
+.ant-message .ant-message-notice-content {
+  background: var(--color-surface-muted) !important;
+  color: var(--color-text) !important;
+}

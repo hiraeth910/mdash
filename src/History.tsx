@@ -240,28 +240,60 @@ const fetchGames = async () => {
       message.error("Failed to fetch types");
     }
   };
-  const handleDeleteSelected = () => {
-    if (!selectedIds.length) return;
+  // deletes the given entries in bulk; `what` names them in the question
+  const deleteEntries = (ids: number[], what: string) => {
+    if (!ids.length || !selectedGame) return;
     Modal.confirm({
-      title: "Are you sure you want to delete selected records?",
+      title: `Delete ${ids.length} ${what}?`,
       content: "This action cannot be undone.",
+      okText: "Delete",
+      okButtonProps: { danger: true },
       onOk: async () => {
         try {
-          const payload = {
-            data: selectedIds.map((id) => ({ flag: "D", id })),
-          };
           setLoading(true);
-          await apiClient.post("/createorupdatedata", payload);
-          message.success("Records deleted successfully");
-          setSelectedIds([]);
+          const res = await apiClient.post("/history/delete-many", { uid: userId, gameid: selectedGame.gameid, date: selectedDate, ids });
+          message.success(`Deleted ${res.data?.deleted ?? ids.length} entries`);
+          const gone = new Set(ids);
+          setSelectedIds((prev) => prev.filter((id) => !gone.has(id)));
           fetchHistory();
         } catch {
-          message.error("Failed to delete selected records");
+          message.error("Failed to delete the selected entries");
         } finally {
           setLoading(false);
         }
       },
     });
+  };
+  const handleDeleteSelected = () => deleteEntries(selectedIds, "selected entries");
+
+  // "Select all" and "Delete selected" for one table, beside its total. While searching, select all
+  // takes only that table's matches.
+  const tableTools = (title: string, rows: HistoryRecord[]) => {
+    const pickable = (searching ? rows.filter(isHit) : rows).map((r) => r.history_id);
+    const chosen = new Set(selectedIds);
+    const mine = rows.filter((r) => chosen.has(r.history_id)).map((r) => r.history_id);
+    const all = pickable.length > 0 && pickable.every((id) => chosen.has(id));
+    return (
+      <span className="table-tools">
+        <Checkbox
+          checked={all}
+          indeterminate={!all && mine.length > 0}
+          disabled={!pickable.length}
+          onChange={(e) =>
+            setSelectedIds((prev) => {
+              const here = new Set(e.target.checked ? pickable : rows.map((r) => r.history_id));
+              const others = prev.filter((id) => !here.has(id));
+              return e.target.checked ? [...others, ...here] : others;
+            })
+          }
+        >
+          {searching ? "Select found" : "Select all"}
+        </Checkbox>
+        <Button size="small" danger disabled={!mine.length} onClick={() => deleteEntries(mine, `${title} entries`)}>
+          Delete selected{mine.length ? ` (${mine.length})` : ""}
+        </Button>
+      </span>
+    );
   };
 
   // Deletes every record matching the current filters in one backend call, instead of selecting
@@ -331,7 +363,8 @@ if (filteredData.length === 0) return null;
     if (isMobile) {
       return (
         <div key={key} style={{ marginBottom: "20px" }}>
-          <h3 style={{ textAlign: "center", marginBottom: "1rem", color: "var(--color-heading)" }}>{title}</h3>
+          <h3 style={{ textAlign: "center", marginBottom: "0.5rem", color: "var(--color-heading)" }}>{title}</h3>
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: "0.75rem" }}>{tableTools(title, filteredData)}</div>
           <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
             {filteredData.map((record) => (
               <div
@@ -414,6 +447,7 @@ return (
   <div className="table-container" key={key}>
     <h3>
       <span>{title}</span>
+      {tableTools(title, filteredData)}
       <span className="table-total">Total: {formatNumber(totalForType)}</span>
     </h3>
 
