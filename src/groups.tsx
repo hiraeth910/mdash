@@ -7,6 +7,7 @@ import { apiClient } from "./utils/api";
 import { Link } from "react-router-dom";
 import { checkAuthAndHandleLogout } from "./authcheck";
 import { useUserStore } from "./store/store";
+import GroupTransfer from "./GroupTransfer";
 
 const Groups: React.FC = () => {
   const { userRole } = useUserStore();
@@ -157,13 +158,17 @@ const Groups: React.FC = () => {
         onChange={(e) => setSearch(e.target.value)}
         style={{ marginBottom: 16, width: 300 }}
       />
-      {!canManage ? (
+      {!canManage && (
         <p style={{ marginBottom: 16 }}>Groups are created and edited by each admin inside their own account.</p>
-      ) : (
-      <Button type="primary" onClick={handleAddGroup} style={{ marginBottom: 16 }}>
-        Add Group
-      </Button>
       )}
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, marginBottom: 16 }}>
+        {canManage && (
+          <Button type="primary" onClick={handleAddGroup}>
+            Add Group
+          </Button>
+        )}
+        {canManage && <GroupTransfer groups={groups} onImported={fetchGroups} />}
+      </div>
       {isMobile ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '16px' }}>
           {filteredGroups.map((group) => (
