@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { everyWhileVisible } from "./utils/whileVisible";
 import { Button, Input, Popconfirm, Select, Table, message } from "antd";
 import { apiClient } from "./utils/api";
 import { useUserStore } from "./store/store";
@@ -29,8 +30,7 @@ export function useAssignments() {
     reload().catch(failed);
     apiClient.get("/games").then((r) => setGames(r.data)).catch(failed);
     apiClient.get(`/user/groups/${userId}`).then((r) => setGroups(r.data)).catch(failed);
-    const timer = window.setInterval(() => reload().catch(() => undefined), 15000);
-    return () => window.clearInterval(timer);
+    return everyWhileVisible(() => reload().catch(() => undefined), 15000);
   }, [reload, userId]);
 
   // previous: the assignment being edited

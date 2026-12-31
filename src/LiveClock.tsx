@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { everyWhileVisible } from "./utils/whileVisible";
 import { Calendar, Popover, Radio, Switch } from "antd";
 import { CalendarOutlined, SettingOutlined } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
@@ -38,8 +39,7 @@ const LiveClock: React.FC = () => {
   const [calendarMonth, setCalendarMonth] = useState<Dayjs>(now);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNow(dayjs()), 1000);
-    return () => window.clearInterval(id);
+    return everyWhileVisible(() => setNow(dayjs()), 1000);
   }, []);
 
   const update = (next: Partial<ClockFormat>) => {

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { everyWhileVisible } from "./utils/whileVisible";
 import { urlParam, useUrlDay, useUrlState, useUrlSync } from "./utils/urlState";
 import QuickDates from "./components/QuickDates";
 import UserHeader from "./components/UserHeader";
@@ -158,7 +159,9 @@ const QueueInsert: React.FC = () => {
     // without the game times a message cannot be put in Open or Close
     if (!key || !source || !gamesKey) return;
     const { data } = await apiClient.get<{ entries: Entry[]; saved?: Saved[] }>("/queue-doc", { params: { date, group: source } });
-    setServer({ key: `${date}|${source}`, entries: data.entries, saved: data.saved ?? [] });
+    // only a changed list is stored: storing it again would re-read every bet on each poll
+    const next = { key: `${date}|${source}`, entries: data.entries, saved: data.saved ?? [] };
+    setServer((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
     setState((s) => {
       if (s.key !== key) return s;
       let next = s.draft;
@@ -181,8 +184,7 @@ const QueueInsert: React.FC = () => {
   useEffect(() => {
     if (state.key !== key) return;
     pull().catch(() => undefined);
-    const timer = window.setInterval(() => pull().catch(() => undefined), 3000);
-    return () => window.clearInterval(timer);
+    return everyWhileVisible(() => pull().catch(() => undefined), 3000);
   }, [pull, paused, state.key, key]);
 
   useEffect(() => {

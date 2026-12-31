@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { everyWhileVisible } from "./utils/whileVisible";
 import { useUrlDate } from "./utils/urlState";
 import QuickDates from "./components/QuickDates";
 import { Button, Modal, Input, message, DatePicker } from "antd";
@@ -68,8 +69,7 @@ const [dbClosePana, setDbClosePana] = useState<string>("");
   // lookups below) stay correct live, including right across local midnight, without a refresh.
   const [now, setNow] = useState(() => dayjs());
   useEffect(() => {
-    const id = window.setInterval(() => setNow(dayjs()), 30_000);
-    return () => window.clearInterval(id);
+    return everyWhileVisible(() => setNow(dayjs()), 30_000);
   }, []);
   const today = now.format("YYYY-MM-DD");
 

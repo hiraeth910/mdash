@@ -1,4 +1,3 @@
-import { jsPDF } from "jspdf";
 import { useUrlChoice, useUrlDate } from "./utils/urlState";
 import { useQueueAccess } from "./utils/useQueueAccess";
 import React, { useEffect, useState, useRef } from "react";
@@ -350,7 +349,7 @@ const snapToTens = (v: number, mode: "floor" | "nearest" | "ceil" = "floor") => 
     }
   };
 
-  const exportToCSV=(mode: "open" | "close") => {
+  const exportToCSV = async (mode: "open" | "close") => {
   const openTypeIds = new Set([2, 3, 4]);
   const closeTypeIds = new Set([7, 9]);
   const allowed = mode === "open" ? openTypeIds : closeTypeIds;
@@ -360,6 +359,13 @@ const snapToTens = (v: number, mode: "floor" | "nearest" | "ceil" = "floor") => 
   const heading = filenameBase; // same as filename (without extension)
 
   // PDF layout settings (mm)
+  // the PDF library is fetched only when a PDF is made
+  const loaded = await import("jspdf").catch(() => null);
+  if (!loaded) {
+    message.error("Could not make the PDF. Reload the page and try again.");
+    return;
+  }
+  const { jsPDF } = loaded;
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();

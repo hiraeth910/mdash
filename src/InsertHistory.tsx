@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { everyWhileVisible } from "./utils/whileVisible";
 import { urlParam, useUrlChoice, useUrlDate, useUrlSync } from "./utils/urlState";
 import { Input, Button, message, Spin, Select, DatePicker } from "antd";
 import { apiClient } from "./utils/api";
@@ -79,8 +80,7 @@ const InsertHistory: React.FC<{ dummy?: boolean }> = ({ dummy = false }) => {
   // the day before. Ticks every 30s so the lock lifts on its own at 9 AM without a page refresh.
   const [nowTick, setNowTick] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNowTick(Date.now()), 30000);
-    return () => clearInterval(id);
+    return everyWhileVisible(() => setNowTick(Date.now()), 30000);
   }, []);
   const realYesterday = dayjs(nowTick).subtract(1, "day").format("YYYY-MM-DD");
   const dayLocked = !dummy && dayjs(nowTick).hour() < 9 && selectedDate !== realYesterday;

@@ -8,8 +8,6 @@ import { useUserStore } from "./store/store";
 import { isAdminRole } from "./utils/session";
 import "./datatable.css";
 const { Option } = Select;
-import pdfMake from "pdfmake/build/pdfmake";
-import { vfs } from "pdfmake/build/vfs_fonts";
 import { IUser } from "./users";
 import { checkAuthAndHandleLogout } from "./authcheck";
 import { downloadTableImage, renderTableImage, type TableImage } from "./utils/tableImage";
@@ -17,7 +15,16 @@ import { buildSettlement, fmt, type PaymentData } from "./utils/settlement";
 import { searchProps } from "./utils/selectSearch";
 import { PaymentDetailsForm, paymentImageSections, usePaymentDetails } from "./PaymentDetails";
 
-pdfMake.vfs = vfs;
+// the PDF library and its fonts are large, so they are fetched only when a PDF is made
+const downloadPdf = async (definition: never, fileName: string) => {
+  try {
+    const [{ default: pdfMake }, { vfs }] = await Promise.all([import("pdfmake/build/pdfmake"), import("pdfmake/build/vfs_fonts")]);
+    pdfMake.vfs = vfs;
+    pdfMake.createPdf(definition).download(fileName);
+  } catch {
+    message.error("Could not make the PDF. Reload the page and try again.");
+  }
+};
 // Payment is what we owe them (negative), due is what they owe us.
 const conclusionLabel = (v: number) => (v < 0 ? "Payment" : "Due");
 
@@ -269,7 +276,7 @@ const Dashboard: React.FC = () => {
         },
       },
     };
-    pdfMake.createPdf(docDefinition as never).download(`${selectedDate}(${grpname}).pdf`);
+    void downloadPdf(docDefinition as never, `${selectedDate}(${grpname}).pdf`);
   };
 
   const settlement = useMemo(() => buildSettlement(paymentData), [paymentData]);
@@ -463,7 +470,7 @@ const Dashboard: React.FC = () => {
         section: { fontSize: 13, bold: true, margin: [0, 14, 0, 6] },
       },
     };
-    pdfMake.createPdf(docDefinition as never).download(`Bill_${date}(${groupLabel}).pdf`);
+    void downloadPdf(docDefinition as never, `Bill_${date}(${groupLabel}).pdf`);
   };
 
   const amountCell = (v: number | null) => <span className="settle-num">{fmt(v)}</span>;
