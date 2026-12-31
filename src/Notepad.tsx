@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useUrlDay } from "./utils/urlState";
 import { Button, DatePicker, Input, Popconfirm, Spin, message } from "antd";
 import type { InputRef } from "antd";
 import {
@@ -54,8 +55,8 @@ const dayLabel = (d: Dayjs) => {
 
 const Notepad: React.FC = () => {
   const [view, setView] = useState<View>("list");
-  const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
-  const [windowEnd, setWindowEnd] = useState<Dayjs>(dayjs()); // last day shown in the strip
+  const [selectedDate, setSelectedDate] = useUrlDay("date");
+  const [windowEnd, setWindowEnd] = useState<Dayjs>(selectedDate); // last day shown in the strip
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");

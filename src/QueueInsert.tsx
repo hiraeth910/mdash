@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { urlParam, useUrlDay, useUrlState, useUrlSync } from "./utils/urlState";
 import QuickDates from "./components/QuickDates";
 import UserHeader from "./components/UserHeader";
 import { Button, DatePicker, Popconfirm, Select, Tag, message, Segmented } from "antd";
 import { PauseOutlined, CaretRightOutlined } from "@ant-design/icons";
-import dayjs, { type Dayjs } from "dayjs";
+import dayjs from "dayjs";
 import InsertHistoryEditor, { type LineIssueKind } from "./InsertHistoryEditor";
 import { useAssignments } from "./QueuedGroups";
 import QueueSearch from "./QueueSearch";
@@ -55,6 +56,9 @@ try {
 // only ever adds after what is there, so edits and the cursor are left alone
 const LAST = "queue-last";
 const lastOpen = (): { source: string | null; gameid: number | null; typ: Typ | null } => {
+  const source = urlParam("source");
+  const half = urlParam("typ");
+  if (source) return { source, gameid: Number(urlParam("game")) || null, typ: half === "Close" ? "Close" : half === "Open" ? "Open" : null };
   try {
     return { source: null, gameid: null, typ: null, ...JSON.parse(sessionStorage.getItem(LAST) || "{}") };
   } catch {
@@ -81,16 +85,19 @@ const QueueInsert: React.FC = () => {
   const [paused, setPaused] = useState(false);
   const [saving, setSaving] = useState(false);
   const [types, setTypes] = useState<BetType[]>([]);
-  const [day, setDay] = useState<Dayjs>(() => dayjs(businessDate()));
+  const [day, setDay] = useUrlDay("date", () => dayjs(businessDate()));
   const date = day.format("YYYY-MM-DD");
   const [server, setServer] = useState<{ key: string; entries: Entry[]; saved: Saved[] }>({ key: "", entries: [], saved: [] });
   const [gameid, setGameid] = useState<number | null>(null);
-  const [kind, setKind] = useState<Kind>("Messages");
+  const [kind, setKind] = useUrlState<Kind>("tab", "Messages", (t) => (t === "Images" ? "Images" : "Messages"));
   // each tab has its own box; the Messages one keeps the name it always had
   const key = source && gameid ? `${date}|${gameid}|${typ}|${source}${kind === "Images" ? "|images" : ""}` : null;
 
   const [state, setState] = useState<{ key: string | null; draft: Draft; waiting: number }>({ key: null, draft: EMPTY, waiting: 0 });
   const draft = state.key === key ? state.draft : EMPTY;
+
+  // nothing is written until the screen has settled on a pick
+  useUrlSync({ source: source ?? undefined, game: gameid ?? undefined, typ: gameid ? typ : undefined });
 
   // this group's games, earliest first
   const assigned = useMemo(

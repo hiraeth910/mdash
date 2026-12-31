@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useUrlState } from "./utils/urlState";
 import {
   Table,
   Button,
@@ -67,7 +68,7 @@ const Users: React.FC = () => {
     role: defaultRole,
     group_ids: [],
   });
-  const [searchText, setSearchText] = useState<string>("");
+  const [searchText, setSearchText] = useUrlState<string>("q", "");
   const [isMobile, setIsMobile] = useState<boolean>(window.innerWidth < 768);
 
   // Groups first (users are shown with group names), then users - even when the account has no groups yet.

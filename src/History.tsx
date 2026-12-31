@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { urlParam, useUrlChoice, useUrlDate, useUrlState, useUrlSync } from "./utils/urlState";
 import QuickDates from "./components/QuickDates";
 import { useQueueAccess } from "./utils/useQueueAccess";
 import FindNav from "./components/FindNav";
@@ -65,13 +66,16 @@ const HistoryTable: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalErrors, setModalErrors] = useState<Err>({});
   const [isDirty, setIsDirty] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(dayjs().format("YYYY-MM-DD"));
+  const [selectedDate, setSelectedDate] = useUrlDate("date");
   const [userGroups, setUserGroups] = useState<IGroup[]>([]);
   const [selectedGroup, setSelectedGroup] = useState<IGroup | null>(null);
-  const [searchNumber, setSearchNumber] = useState("");
-  const [searchAmount, setSearchAmount] = useState("");
+  const [searchNumber, setSearchNumber] = useUrlState<string>("number", "");
+  const [searchAmount, setSearchAmount] = useUrlState<string>("amount", "");
   // one list in time order, or a table per type; remembered on this browser
-  const [view, setView] = useState<"type" | "undivided">(() => (localStorage.getItem("history-view") === "undivided" ? "undivided" : "type"));
+  const [view, setView] = useState<"type" | "undivided">(() =>
+    (urlParam("view") ?? localStorage.getItem("history-view")) === "undivided" ? "undivided" : "type"
+  );
+  useUrlSync({ view: view === "undivided" ? view : null });
   const undivided = view === "undivided";
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [games, setGames] = useState<IGame[]>([]);
@@ -176,6 +180,8 @@ const HistoryTable: React.FC = () => {
       }
     }
   }, [games, gameId]);
+  useUrlChoice("game", games, (g) => g.gameid, selectedGame, setSelectedGame);
+  useUrlChoice("group", userGroups, (g) => g.id, selectedGroup, setSelectedGroup);
   
   const fetchGamesAndGroups = async () => {
     try {

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useUrlDate } from "./utils/urlState";
 import { Button, DatePicker, message } from "antd";
 import dayjs from "dayjs";
 import { Link } from "react-router-dom";
@@ -8,7 +9,7 @@ import ComparePanel, { type AdminOption, type GamesMap, type IGroupRow, type IUs
 import "./datatable.css";
 
 const Compare: React.FC = () => {
-  const [date, setDate] = useState(dayjs().format("YYYY-MM-DD"));
+  const [date, setDate] = useUrlDate("date");
   const [groups, setGroups] = useState<IGroupRow[]>([]);
   const [adminOptions, setAdminOptions] = useState<AdminOption[]>([]);
   const [plainUsers, setPlainUsers] = useState<IUserRow[]>([]);
@@ -70,8 +71,8 @@ const Compare: React.FC = () => {
         // Both panels always stay mounted — so a half-made pick in one is never silently lost — and
         // on a narrow screen CSS alone hides the second, rather than the page tearing it down.
         <div className="payment-summary-container settlement compare-panels">
-          <ComparePanel date={date} groups={groups} adminOptions={adminOptions} plainUsers={plainUsers} gamesMap={gamesMap} />
-          <ComparePanel date={date} groups={groups} adminOptions={adminOptions} plainUsers={plainUsers} gamesMap={gamesMap} className="compare-panels__second" />
+          <ComparePanel urlKey="" date={date} groups={groups} adminOptions={adminOptions} plainUsers={plainUsers} gamesMap={gamesMap} />
+          <ComparePanel urlKey="2" date={date} groups={groups} adminOptions={adminOptions} plainUsers={plainUsers} gamesMap={gamesMap} className="compare-panels__second" />
         </div>
       )}
     </div>

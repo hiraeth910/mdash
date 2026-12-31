@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React from "react";
+import { useUrlState } from "./utils/urlState";
 import { Input } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
 import UserHeader from "./components/UserHeader";
@@ -11,7 +12,7 @@ import "./QueuedMessages.css";
 const QueuedPage: React.FC = () => {
   useDocumentTitle("Group assignments");
   const assignments = useAssignments();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useUrlState<string>("q", "");
   // WhatsApp groups this user has assigned; a group with two games counts once
   const subscribed = new Set(assignments.list.filter((a) => a.gameid !== null).map((a) => a.source_group)).size;
   return (

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useUrlDate, useUrlState } from "./utils/urlState";
 import { DatePicker, Spin, message, Button, Input, Table, InputNumber, Select, Tabs } from "antd";
 import WeekTab from "./WeekTab";
 import SheetTab from "./SheetTab";
@@ -86,7 +87,7 @@ const SummaryDashboard: React.FC = () => {
   const { userRole } = useUserStore();
   const isSuper = userRole === "superadmin";
   const [groups, setGroups] = useState<IGroup[]>([]);
-  const [selectedDate, setSelectedDate] = useState<string>(dayjs().format("YYYY-MM-DD"));
+  const [selectedDate, setSelectedDate] = useUrlDate("date");
   const [tableRows, setTableRows] = useState<RowData[]>([]);
   const [aggregatedSum, setAggregatedSum] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(false);
@@ -95,7 +96,7 @@ const SummaryDashboard: React.FC = () => {
   const [dragging, setDragging] = useState<number | null>(null);
 
   // Groups the viewer has ticked; they leave their own table and gather in the table on the right.
-  const [view, setView] = useState<"day" | "week" | "sheet" | "daygroup">("day");
+  const [view, setView] = useUrlState<"day" | "week" | "sheet" | "daygroup">("tab", "day");
   const [selectMode, setSelectMode] = useState(false);
   const [picked, setPicked] = useState<(number | string)[]>([]);
   const [ldPercent, setLdPercent] = useState<number | null>(null);

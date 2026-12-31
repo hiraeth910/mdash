@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { useUrlChoice, useUrlDate } from "./utils/urlState";
 import { useQueueAccess } from "./utils/useQueueAccess";
 import React, { useEffect, useState, useRef } from "react";
 import { Table, Button, DatePicker, Grid, Select, Spin, message } from "antd";
@@ -81,7 +82,7 @@ const DataTables: React.FC = () => {
   const [userGroups, setUserGroups] = useState<IGroup[]>([]);
   const [selectedGroup, setSelectedGroup] = useState<IGroup | null>(null);
   useDocumentTitle(selectedGroup?.groupname);
-  const [selectedDate, setSelectedDate] = useState(dayjs().format("YYYY-MM-DD"));
+  const [selectedDate, setSelectedDate] = useUrlDate("date");
   const [users, setUsers] = useState<IUser[]>([]);
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
   const [groupedData, setGroupedData] = useState<{ [key: string]: { typename: string; data: IDataItem[] } }>({});
@@ -135,6 +136,13 @@ const DataTables: React.FC = () => {
     setPickedGroups((prev) => prev.filter((g) => g.id !== groupId));
   };
 
+  // the address also keeps whose totals and which groups are shown
+  useUrlChoice<string>("user", users.length ? ["Game", ...users.map((u: { user_name: string }) => u.user_name)] : [], (u) => u, selectedUser, setSelectedUser);
+  useUrlChoice("group", userGroups, (g) => g.id, selectedGroup, (g) => {
+    addGroup(g);
+    setSelectedGroup(g);
+  });
+
   const handleUserChange = (userName: string) => {
     setSelectedUser(userName);
   };
@@ -158,6 +166,7 @@ const DataTables: React.FC = () => {
       }
     }
   }, [games, gameid]);
+  useUrlChoice("game", games, (g) => g.gameid, selectedGame, setSelectedGame);
 
   const fetchUsers = async () => {
     setLoading(true);

@@ -1,8 +1,9 @@
 import  { useEffect, useMemo, useState } from "react";
+import { useUrlDay, useUrlState } from "./utils/urlState";
 import QuickDates from "./components/QuickDates";
 import { Tabs, DatePicker, Select, Table, Button, Space, Spin, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import dayjs, { Dayjs } from "dayjs";
+import type { Dayjs } from "dayjs";
 import { useUserStore } from "./store/store";
 import { apiClient } from "./utils/api";
 import { searchProps } from "./utils/selectSearch";
@@ -49,12 +50,12 @@ type ModifiedRow = {
 };
 
 export default function HistoryViewer(): JSX.Element {
-  const [date, setDate] = useState<Dayjs>(dayjs());
+  const [date, setDate] = useUrlDay("date");
   const [loading, setLoading] = useState<boolean>(false);
   const [deleted, setDeleted] = useState<HistoryRow[]>([]);
   const [modified, setModified] = useState<ModifiedRow[]>([]);
-  const [gameFilter, setGameFilter] = useState<string>("");
-  const [userFilter, setUserFilter] = useState<string>("");
+  const [gameFilter, setGameFilter] = useUrlState<string>("game", "");
+  const [userFilter, setUserFilter] = useUrlState<string>("user", "");
 
   // fetch userId if you need to pass to API headers
   const userId = useUserStore.getState().userId;

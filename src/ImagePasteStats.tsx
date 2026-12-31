@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { urlParam, useUrlSync } from "./utils/urlState";
 import QuickDates from "./components/QuickDates";
 import { DatePicker, Table, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -22,7 +23,11 @@ interface UserDayStat {
 // the server read from the image queue.
 const QUEUE_NAME = "Server (image queue)";
 const ImagePasteStats: React.FC = () => {
-  const [range, setRange] = useState<[Dayjs, Dayjs]>([dayjs().subtract(6, "day"), dayjs()]);
+  const [range, setRange] = useState<[Dayjs, Dayjs]>(() => [
+    dayjs(urlParam("from") ?? dayjs().subtract(6, "day")),
+    dayjs(urlParam("to") ?? dayjs()),
+  ]);
+  useUrlSync({ from: range[0].format("YYYY-MM-DD"), to: range[1].format("YYYY-MM-DD") });
   const [rows, setRows] = useState<UserDayStat[]>([]);
   const [loading, setLoading] = useState(false);
 

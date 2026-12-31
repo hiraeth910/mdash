@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useUrlDay, useUrlState } from "./utils/urlState";
 import { Button, DatePicker, Select, Spin, Table, message } from "antd";
 import { LoadingOutlined } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
@@ -30,8 +31,8 @@ const lastWeekMonday = () => mondayOf(dayjs()).subtract(7, "day");
 // Pick a group name: every group with that name shows its week side by side. Tick days to gather
 // them in one table (amounts editable there) with total, L/D, week due, old due and the final figure.
 const WeekTab: React.FC<Props> = ({ groups, adminNames }) => {
-  const [name, setName] = useState<string | null>(null);
-  const [monday, setMonday] = useState<Dayjs>(lastWeekMonday);
+  const [name, setName] = useUrlState<string | null>("wname", null);
+  const [monday, setMonday] = useUrlDay("week", lastWeekMonday);
   const [amounts, setAmounts] = useState<Record<number, number[]>>({});
   const [loading, setLoading] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);

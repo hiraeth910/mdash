@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
+import { useUrlDay } from "./utils/urlState";
 import QuickDates from "./components/QuickDates";
 import { Button, DatePicker, Input, InputNumber, Select, message } from "antd";
 import { CopyOutlined, DeleteOutlined, DownloadOutlined, PlusOutlined } from "@ant-design/icons";
-import dayjs, { type Dayjs } from "dayjs";
+import type { Dayjs } from "dayjs";
 import { fmt } from "./utils/settlement";
 import { downloadTableImage, renderTableImage, type ImageRow, type TableImage } from "./utils/tableImage";
 
@@ -155,7 +156,7 @@ const Page: React.FC<{ date: Dayjs }> = ({ date }) => {
 };
 
 const DaySheet: React.FC = () => {
-  const [date, setDate] = useState<Dayjs>(dayjs());
+  const [date, setDate] = useUrlDay("sdate");
   return (
     <div className="sheet-tab">
       <DatePicker value={date} format="DD-MM-YYYY" allowClear={false} onChange={(d) => d && setDate(d)} />

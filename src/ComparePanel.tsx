@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useUrlState } from "./utils/urlState";
 import { Button, Progress, Select, Spin, Table, message } from "antd";
 import { LoadingOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
@@ -37,6 +38,8 @@ interface Props {
   plainUsers: IUserRow[];
   gamesMap: GamesMap;
   className?: string;
+  // tells the two panels' picks apart in the address
+  urlKey: string;
 }
 
 interface NameSection {
@@ -91,9 +94,9 @@ const HEADINGS: Record<CompareColumn, string> = { bet: "Bet amount", win: "Win a
 // One admin-vs-admin comparison: pick the two admins and every group name both of them have is
 // compared automatically (same as the old single-page view, just scoped to this pair instead of
 // every admin at once). Independent of any other panel on the page.
-const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers, gamesMap, className }) => {
-  const [admin1, setAdmin1] = useState<number | null>(null);
-  const [admin2, setAdmin2] = useState<number | null>(null);
+const ComparePanel: React.FC<Props> = ({ date, groups, adminOptions, plainUsers, gamesMap, className, urlKey }) => {
+  const [admin1, setAdmin1] = useUrlState<number | null>(`a${urlKey}`, null, (t) => Number(t) || null);
+  const [admin2, setAdmin2] = useUrlState<number | null>(`b${urlKey}`, null, (t) => Number(t) || null);
   const [sections, setSections] = useState<NameSection[]>([]);
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);

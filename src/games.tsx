@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useUrlDate } from "./utils/urlState";
 import QuickDates from "./components/QuickDates";
 import { Button, Modal, Input, message, DatePicker } from "antd";
 import dayjs from "dayjs";
@@ -57,7 +58,7 @@ const GamesPage: React.FC = () => {
   // dayjs() reads the browser's local time; this platform runs on IST, so this rolls over to
   // "today" right at local midnight instead of ~5.5 hours later the way a UTC-based
   // `new Date().toISOString()` would (IST is UTC+5:30).
-  const [resultDate, setResultDate] = useState<string>(dayjs().format("YYYY-MM-DD"));
+  const [resultDate, setResultDate] = useUrlDate("date");
  const [openPana, setOpenPana]   = useState<string>("");
 const [closePana, setClosePana] = useState<string>("");
 const [dbOpenPana, setDbOpenPana] = useState<string>("");

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { urlParam, useUrlChoice, useUrlDate, useUrlSync } from "./utils/urlState";
 import { Input, Button, message, Spin, Select, DatePicker } from "antd";
 import { apiClient } from "./utils/api";
 import { getGames } from "./utils/gamesCache";
@@ -47,7 +48,7 @@ const InsertHistory: React.FC<{ dummy?: boolean }> = ({ dummy = false }) => {
   const { userId } = useUserStore();
   const today = moment().format("YYYY-MM-DD");
 
-  const [selectedDate, setSelectedDate] = useState<string>(today);
+  const [selectedDate, setSelectedDate] = useUrlDate("date", today);
   const [inputValue, setInputValue] = useState("");
   const [groupedData, setGroupedData] = useState<{ [key: number]: NumberEntry[] }>({ 1: [], 2: [], 3: [] });
   const [types, setTypes] = useState<{ typeid: number; typename: string }[]>([]);
@@ -55,7 +56,7 @@ const InsertHistory: React.FC<{ dummy?: boolean }> = ({ dummy = false }) => {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<HistoryMessage[]>([]);
-  const [selectedTyp, setSelectedTyp] = useState<string>(typ || "Open");
+  const [selectedTyp, setSelectedTyp] = useState<string>(urlParam("typ") || typ || "Open");
   const [games, setGames] = useState<IGame[]>([]);
   const [selectedGame, setSelectedGame] = useState<IGame | null>(null);
   const [userGroups, setUserGroups] = useState<IGroup[]>([]);
@@ -135,6 +136,10 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
       if (initialGroup) setSelectedGroup(initialGroup);
     }
   }, [userGroups, groupid]);
+  // the path carries game and group once both are chosen; these keep a single pick too
+  useUrlChoice("game", games, (g) => g.gameid, selectedGame, setSelectedGame);
+  useUrlChoice("group", userGroups, (g) => g.id, selectedGroup, setSelectedGroup);
+  useUrlSync({ typ: selectedTyp === "Open" ? null : selectedTyp });
 
   useEffect(() => {
     fetchTypes();

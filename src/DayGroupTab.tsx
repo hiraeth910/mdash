@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useUrlDay, useUrlState } from "./utils/urlState";
 import QuickDates from "./components/QuickDates";
 import { DatePicker, Table, Select, Spin, message } from "antd";
 import { LoadingOutlined } from "@ant-design/icons";
-import dayjs, { type Dayjs } from "dayjs";
+import dayjs from "dayjs";
 import { apiClient } from "./utils/api";
 import { normName, buildSettlement, fmt, type PaymentData, type GameRow } from "./utils/settlement";
 import BillTable, { type BillRow } from "./BillTable";
@@ -32,8 +33,8 @@ const gameColumns = [
 // totals). Tick game rows across those tables to gather them in one BillTable (same calculation and
 // adjustment-row functionality as the Bills tab), each row's amount being its winning minus its bet.
 const DayGroupTab: React.FC<Props> = ({ groups, adminNames }) => {
-  const [name, setName] = useState<string | null>(null);
-  const [date, setDate] = useState<Dayjs>(dayjs());
+  const [name, setName] = useUrlState<string | null>("gname", null);
+  const [date, setDate] = useUrlDay("gdate");
   const [gamesByGroup, setGamesByGroup] = useState<Record<number, GameRow[]>>({});
   const [loading, setLoading] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
