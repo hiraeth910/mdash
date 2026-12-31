@@ -83,6 +83,8 @@ export interface InsertHistoryEditorProps {
   disabled?: boolean;
   // a stretch of text to select and bring into view; a new n repeats it
   reveal?: { from: number; to: number; n: number } | null;
+  // rewrites pasted text before it goes into the box
+  transformPaste?: (text: string) => string;
 }
 
 const InsertHistoryEditor: React.FC<InsertHistoryEditorProps> = ({
@@ -94,6 +96,7 @@ const InsertHistoryEditor: React.FC<InsertHistoryEditorProps> = ({
   className,
   disabled,
   reveal,
+  transformPaste,
 }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -104,6 +107,8 @@ const InsertHistoryEditor: React.FC<InsertHistoryEditorProps> = ({
   onValueChangeRef.current = onValueChange;
   const onPasteImagesRef = useRef(onPasteImages);
   onPasteImagesRef.current = onPasteImages;
+  const transformPasteRef = useRef(transformPaste);
+  transformPasteRef.current = transformPaste;
   // Holds the exact text we last produced ourselves, set synchronously right as we tell React
   // about our own edit — before React has had any chance to re-render. The external-value-sync
   // effect below compares the `value` prop it receives against this instead of a plain boolean
@@ -136,14 +141,17 @@ const InsertHistoryEditor: React.FC<InsertHistoryEditorProps> = ({
         // Plain text: pasting a block of numbers onto whatever's already on the current line
         // (rather than a fresh line) would glue them into one unparseable line. If the cursor
         // isn't already at the start of a line, start the pasted text on a new one.
-        const text = event.clipboardData?.getData("text/plain");
-        if (!text) return false;
+        const raw = event.clipboardData?.getData("text/plain");
+        if (!raw) return false;
+        const text = transformPasteRef.current ? transformPasteRef.current(raw) : raw;
         const { from, to } = view.state.selection.main;
-        if (view.state.doc.lineAt(from).from === from) return false; // already at a line start
+        const lineStart = view.state.doc.lineAt(from).from === from;
+        if (lineStart && text === raw) return false; // nothing to change: paste as usual
         event.preventDefault();
+        const insert = lineStart ? text : `\n${text}`;
         view.dispatch({
-          changes: { from, to, insert: `\n${text}` },
-          selection: { anchor: from + 1 + text.length },
+          changes: { from, to, insert },
+          selection: { anchor: from + insert.length },
         });
         return true;
       },
