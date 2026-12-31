@@ -1001,3 +1001,12 @@ button:focus-visible {
   background: var(--color-surface-muted) !important;
   color: var(--color-text) !important;
 }
+/* checkbox and radio labels default to near-black, unreadable on the dark theme */
+.ant-checkbox-wrapper,
+.ant-checkbox-wrapper-disabled,
+.ant-radio-wrapper {
+  color: var(--color-heading) !important;
+}
+.ant-checkbox-wrapper-disabled {
+  opacity: 0.55;
+}
