@@ -83,8 +83,8 @@ export interface InsertHistoryEditorProps {
   disabled?: boolean;
   // a stretch of text to select and bring into view; a new n repeats it
   reveal?: { from: number; to: number; n: number } | null;
-  // rewrites pasted text before it goes into the box
-  transformPaste?: (text: string) => string;
+  // start a new line after a closing bracket, however the text got in
+  breakAfterBrackets?: boolean;
 }
 
 const InsertHistoryEditor: React.FC<InsertHistoryEditorProps> = ({
@@ -96,7 +96,7 @@ const InsertHistoryEditor: React.FC<InsertHistoryEditorProps> = ({
   className,
   disabled,
   reveal,
-  transformPaste,
+  breakAfterBrackets,
 }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -107,8 +107,8 @@ const InsertHistoryEditor: React.FC<InsertHistoryEditorProps> = ({
   onValueChangeRef.current = onValueChange;
   const onPasteImagesRef = useRef(onPasteImages);
   onPasteImagesRef.current = onPasteImages;
-  const transformPasteRef = useRef(transformPaste);
-  transformPasteRef.current = transformPaste;
+  const breakRef = useRef(breakAfterBrackets);
+  breakRef.current = breakAfterBrackets;
   // Holds the exact text we last produced ourselves, set synchronously right as we tell React
   // about our own edit — before React has had any chance to re-render. The external-value-sync
   // effect below compares the `value` prop it receives against this instead of a plain boolean
@@ -141,23 +141,32 @@ const InsertHistoryEditor: React.FC<InsertHistoryEditorProps> = ({
         // Plain text: pasting a block of numbers onto whatever's already on the current line
         // (rather than a fresh line) would glue them into one unparseable line. If the cursor
         // isn't already at the start of a line, start the pasted text on a new one.
-        const raw = event.clipboardData?.getData("text/plain");
-        if (!raw) return false;
-        const text = transformPasteRef.current ? transformPasteRef.current(raw) : raw;
+        const text = event.clipboardData?.getData("text/plain");
+        if (!text) return false;
         const { from, to } = view.state.selection.main;
-        const lineStart = view.state.doc.lineAt(from).from === from;
-        if (lineStart && text === raw) return false; // nothing to change: paste as usual
+        if (view.state.doc.lineAt(from).from === from) return false; // already at a line start
         event.preventDefault();
-        const insert = lineStart ? text : `\n${text}`;
         view.dispatch({
-          changes: { from, to, insert },
-          selection: { anchor: from + insert.length },
+          changes: { from, to, insert: `\n${text}` },
+          selection: { anchor: from + 1 + text.length },
         });
         return true;
       },
     });
 
+    // a filter, so it covers paste, a phone keyboard's clipboard button, dropping and typing alike
+    const bracketBreaks = EditorState.transactionFilter.of((tr) => {
+      if (!breakRef.current || !tr.docChanged || tr.isUserEvent("undo") || tr.isUserEvent("redo")) return tr;
+      const changes = [...tr.newDoc.toString().matchAll(/\)[ \t,.;:\-]*(?=[^\s),.;:\-])/g)].map((m) => ({
+        from: m.index + 1,
+        to: m.index + m[0].length,
+        insert: "\n",
+      }));
+      return changes.length ? [tr, { changes, sequential: true }] : tr;
+    });
+
     const extensions: Extension[] = [
+      bracketBreaks,
       history(),
       keymap.of([...defaultKeymap, ...historyKeymap]),
       issueMapField,

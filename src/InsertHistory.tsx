@@ -400,10 +400,6 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
     setInputValue(normalized);
   };
 
-  // Practice page only, on trial: a closing bracket ends an amount, so what follows it starts a
-  // new line.
-  const breakAfterBrackets = (text: string) => text.replace(/\)[ \t,.;:\-]*(?=[^\s)])/g, ")\n");
-
   // ---------- Submit ----------
   const handleSubmit = async () => {
     if (locked) {
@@ -645,7 +641,8 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
               onValueChange={handleEditorChange}
               issueMap={issueMap}
               onPasteImages={readInBox}
-              transformPaste={dummy ? breakAfterBrackets : undefined}
+              // on trial, on the practice page only
+              breakAfterBrackets={dummy}
               className="input-editor"
               disabled={locked}
             />
