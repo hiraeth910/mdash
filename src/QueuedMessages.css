@@ -53,3 +53,4 @@
 .queued-search__text mark { background: var(--color-warning); color: #000; border-radius: 2px; }
 .queued-assign__search.ant-input-affix-wrapper { width: 260px; max-width: 100%; }
 .queued-count { border: 1px solid var(--color-primary); border-radius: 999px; padding: 2px 10px; color: var(--color-primary); font-weight: 600; white-space: nowrap; }
+.queued-toolbar .ant-btn.ant-btn-dangerous { color: var(--color-danger) !important; border-color: var(--color-danger) !important; }

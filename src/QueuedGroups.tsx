@@ -66,8 +66,41 @@ export function useAssignments() {
     }
   };
 
-  return { list, games, groups, reload, save, remove, hide };
+  // the same for several names; answers with the ones that failed
+  const hideMany = async (names: string[]) => {
+    const failed: string[] = [];
+    for (const source_group of names) {
+      try {
+        await apiClient.put("/queued-groups", { source_group, hide: true });
+      } catch {
+        failed.push(source_group);
+      }
+    }
+    await reload().catch(() => undefined);
+    return failed;
+  };
+
+  return { list, games, groups, reload, save, remove, hide, hideMany };
 }
+
+// the WhatsApp groups whose name, game or group holds the typed text
+export const matching = ({ list, games, groups }: ReturnType<typeof useAssignments>, search: string) => {
+  const needle = search.trim().toLowerCase();
+  return [...new Set(list.map((a) => a.source_group))]
+    .map((source_group) => {
+      const rows = list.filter((a) => a.source_group === source_group);
+      return { source_group, rows, messages: rows[0].messages };
+    })
+    .filter(
+      ({ source_group, rows }) =>
+        !needle ||
+        [
+          source_group,
+          ...rows.map((r) => games.find((g) => g.gameid === r.gameid)?.gamename ?? ""),
+          ...rows.map((r) => groups.find((g) => g.id === r.groupid)?.groupname ?? ""),
+        ].some((text) => text.toLowerCase().includes(needle))
+    );
+};
 
 // games on one WhatsApp group must not overlap; a day starts at 1am
 export const overlaps = (a?: string, b?: string) => {
@@ -141,29 +174,23 @@ const Row: React.FC<RowProps> = ({ row, assignments, others, onDone }) => {
   );
 };
 
-const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments>; search: string }> = ({ assignments, search }) => {
+interface Props {
+  assignments: ReturnType<typeof useAssignments>;
+  search: string;
+  // the ticked WhatsApp groups, for exporting or deleting
+  selected: string[];
+  onSelect: (names: string[]) => void;
+}
+
+const QueuedGroups: React.FC<Props> = ({ assignments, search, selected, onSelect }) => {
   const [name, setName] = useState("");
   const [gameid, setGameid] = useState<number | null>(null);
   const [groupid, setGroupid] = useState<number | null>(null);
 
   // names with a blank row open for another game
   const [adding, setAdding] = useState<string[]>([]);
-  const byName = [...new Set(assignments.list.map((a) => a.source_group))].map((source_group) => {
-    const rows = assignments.list.filter((a) => a.source_group === source_group);
-    return { source_group, rows, messages: rows[0].messages };
-  });
-
-  // shows the WhatsApp groups whose name, game or group holds the typed text
-  const needle = search.trim().toLowerCase();
-  const shown = !needle
-    ? byName
-    : byName.filter(({ source_group, rows }) =>
-        [
-          source_group,
-          ...rows.map((r) => assignments.games.find((g) => g.gameid === r.gameid)?.gamename ?? ""),
-          ...rows.map((r) => assignments.groups.find((g) => g.id === r.groupid)?.groupname ?? ""),
-        ].some((text) => text.toLowerCase().includes(needle))
-      );
+  const needle = search.trim();
+  const shown = matching(assignments, search);
 
   const add = async () => {
     const missing = [!name.trim() && "the group name", !gameid && "a game", !groupid && "a group"].filter(Boolean).join(", ");
@@ -176,11 +203,12 @@ const QueuedGroups: React.FC<{ assignments: ReturnType<typeof useAssignments>; s
 
   return (
     <>
-      <Table<(typeof byName)[number]>
+      <Table<(typeof shown)[number]>
         size="small"
         pagination={false}
         scroll={{ x: true }}
         rowKey="source_group"
+        rowSelection={{ selectedRowKeys: selected, onChange: (keys) => onSelect(keys as string[]) }}
         dataSource={shown}
         locale={{ emptyText: needle ? "No group matches" : "No group names yet" }}
         columns={[

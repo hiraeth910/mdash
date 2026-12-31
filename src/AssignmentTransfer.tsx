@@ -62,15 +62,17 @@ const check = (items: Item[], { list, games, groups }: Assignments): Checked[] =
   });
 };
 
-const AssignmentTransfer: React.FC<{ assignments: Assignments }> = ({ assignments }) => {
+// selected: the ticked WhatsApp groups; with none ticked the export holds them all
+const AssignmentTransfer: React.FC<{ assignments: Assignments; selected: string[] }> = ({ assignments, selected }) => {
   const [mode, setMode] = useState<"export" | "import" | null>(null);
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<string[]>([]);
 
+  const exportable = assignments.list.filter((a) => a.gameid !== null && (!selected.length || selected.includes(a.source_group)));
+
   const open = (next: "export" | "import") => {
-    const items = assignments.list
-      .filter((a) => a.gameid !== null)
+    const items = exportable
       .map((a) => ({
         source_group: a.source_group,
         game: assignments.games.find((g) => g.gameid === a.gameid)?.gamename.trim() ?? "",
@@ -125,8 +127,8 @@ const AssignmentTransfer: React.FC<{ assignments: Assignments }> = ({ assignment
 
   return (
     <>
-      <Button onClick={() => open("export")} disabled={!assignments.list.some((a) => a.gameid !== null)}>
-        Export
+      <Button onClick={() => open("export")} disabled={!exportable.length}>
+        {selected.length ? `Export ${new Set(exportable.map((a) => a.source_group)).size}` : "Export"}
       </Button>
       <Button onClick={() => open("import")}>Import</Button>
       <Modal
