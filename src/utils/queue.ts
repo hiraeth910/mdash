@@ -18,9 +18,18 @@ export interface Slot {
   typ: Typ;
 }
 
+// When each game's results for the day were entered.
+export interface ResultTimes {
+  gameid: number;
+  open_at: string | null;
+  close_at: string | null;
+}
+
 // Which of a group's games a message belongs to, and whether it is Open or Close. Games do not
 // overlap: each takes what comes after the one before it, up to shortly after its own close.
-export const slotOf = (games: { gameid: number; description?: string }[], sentAt: string): Slot | null => {
+// The results decide the half: Open until the Open result is entered, Close after that, and nothing
+// once the Close result is in (it then goes to the next game, or nowhere: null).
+export const slotOf = (games: { gameid: number; description?: string }[], sentAt: string, results: ResultTimes[] = []): Slot | null => {
   const timed = games
     .flatMap((g) => {
       const times = gameTimes(g.description);
@@ -30,9 +39,20 @@ export const slotOf = (games: { gameid: number; description?: string }[], sentAt
     })
     .sort((a, b) => a.close - b.close);
   if (timed.length === 0) return null;
-  const ist = new Date(new Date(sentAt).getTime() + 330 * 60000);
+  const sent = new Date(sentAt).getTime();
+  const ist = new Date(sent + 330 * 60000);
   const minute = fromOne(ist.getUTCHours(), ist.getUTCMinutes());
-  const game =
-    timed.find((g, i) => minute < Math.min(g.close + GRACE, timed[i + 1]?.open ?? 1440)) ?? timed[timed.length - 1];
-  return { gameid: game.gameid, typ: minute < game.open ? "Open" : "Close" };
+  let first = timed.findIndex((g, i) => minute < Math.min(g.close + GRACE, timed[i + 1]?.open ?? 1440));
+  if (first < 0) first = timed.length - 1;
+  for (const game of timed.slice(first)) {
+    const result = results.find((r) => r.gameid === game.gameid);
+    const openAt = result?.open_at ? Date.parse(result.open_at) : null;
+    const closeAt = result?.close_at ? Date.parse(result.close_at) : null;
+    if (closeAt !== null && sent >= closeAt) continue;
+    if (openAt !== null) return { gameid: game.gameid, typ: sent < openAt ? "Open" : "Close" };
+    // results from before entry times were kept have no Open time: the game's own time stands in
+    if (closeAt !== null) return { gameid: game.gameid, typ: minute < game.open ? "Open" : "Close" };
+    return { gameid: game.gameid, typ: "Open" };
+  }
+  return null;
 };

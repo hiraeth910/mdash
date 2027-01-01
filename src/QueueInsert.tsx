@@ -15,7 +15,7 @@ import { fetchMessageHistory } from "./utils/messageHistory";
 import { useHolidays } from "./utils/useHolidays";
 import PanaButtons from "./components/PanaButtons";
 import { apiClient } from "./utils/api";
-import { businessDate, gameTimes, slotOf, type Typ } from "./utils/queue";
+import { businessDate, gameTimes, slotOf, type ResultTimes, type Typ } from "./utils/queue";
 import { HEADER_RE, MESSAGE_END, mappingFor, parseBets, type BetType } from "./utils/betParser";
 import { useUserStore } from "./store/store";
 import { searchProps } from "./utils/selectSearch";
@@ -92,7 +92,9 @@ const QueueInsert: React.FC = () => {
   const [types, setTypes] = useState<BetType[]>([]);
   const [day, setDay] = useUrlDay("date", () => dayjs(businessDate()));
   const date = day.format("YYYY-MM-DD");
-  const [server, setServer] = useState<{ key: string; entries: Entry[]; saved: Saved[] }>({ key: "", entries: [], saved: [] });
+  const [server, setServer] = useState<{ key: string; entries: Entry[]; saved: Saved[]; results: ResultTimes[] }>({ key: "", entries: [], saved: [], results: [] });
+  // set while the half still has to be picked from the results, which arrive after the games
+  const pickHalf = useRef(false);
   const [gameid, setGameid] = useState<number | null>(null);
   const [kind, setKind] = useUrlState<Kind>("tab", "Messages", (t) => (t === "Images" ? "Images" : "Messages"));
   // each tab has its own box; the Messages one keeps the name it always had
@@ -145,7 +147,10 @@ const QueueInsert: React.FC = () => {
     const kept = remembered.source === source && games.current.some((g) => g.gameid === remembered.gameid);
     setGameid(kept ? remembered.gameid : now?.gameid ?? games.current[0].gameid);
     if (kept && remembered.typ) setTyp(remembered.typ);
-    else if (now) setTyp(now.typ);
+    else {
+      pickHalf.current = true;
+      if (now) setTyp(now.typ);
+    }
   }, [source, gamesKey, remembered]);
 
   useEffect(() => {
@@ -162,23 +167,25 @@ const QueueInsert: React.FC = () => {
   const pull = useCallback(async () => {
     // without the game times a message cannot be put in Open or Close
     if (!key || !source || !gamesKey) return;
-    const { data } = await apiClient.get<{ entries: Entry[]; saved?: Saved[] }>("/queue-doc", { params: { date, group: source } });
+    const { data } = await apiClient.get<{ entries: Entry[]; saved?: Saved[]; results?: ResultTimes[] }>("/queue-doc", { params: { date, group: source } });
     // only a changed list is stored: storing it again would re-read every bet on each poll
-    const next = { key: `${date}|${source}`, entries: data.entries, saved: data.saved ?? [] };
+    const next = { key: `${date}|${source}`, entries: data.entries, saved: data.saved ?? [], results: data.results ?? [] };
     setServer((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
+    const latest = next.results;
     setState((s) => {
       if (s.key !== key) return s;
       let next = s.draft;
       const ofKind = data.entries.filter((e) => kindOf(e) === kind);
-      const waitingIds = new Set(ofKind.map((e) => e.id));
-      // part of the box was saved on another screen, or expired: start again from what is left
-      if (next.ids.some((id) => !waitingIds.has(id))) next = EMPTY;
-      const have = new Set(next.ids);
-      const mine = (at: string) => {
-        const slot = slotOf(games.current, at);
+      const mine = ofKind.filter((e) => {
+        const slot = slotOf(games.current, e.at, latest);
         return slot?.gameid === gameid && slot.typ === typ;
-      };
-      const fresh = ofKind.filter((e) => !have.has(e.id) && mine(e.at));
+      });
+      const mineIds = new Set(mine.map((e) => e.id));
+      // part of the box was saved on another screen, expired, or moved by a corrected result:
+      // start again from what is left
+      if (next.ids.some((id) => !mineIds.has(id))) next = EMPTY;
+      const have = new Set(next.ids);
+      const fresh = mine.filter((e) => !have.has(e.id));
       if (pausedRef.current || fresh.length === 0) return next === s.draft && s.waiting === fresh.length ? s : { ...s, draft: next, waiting: fresh.length };
       next = { text: fresh.reduce((text, e) => join(text, `${clean(e.text).replace(/\n+$/, "")}\n${MESSAGE_END}\n`), next.text), ids: [...next.ids, ...fresh.map((e) => e.id)] };
       return { ...s, draft: next, waiting: 0 };
@@ -256,6 +263,16 @@ const QueueInsert: React.FC = () => {
   const insertLine = (line: string) =>
     setState((s) => (s.key === key ? { ...s, draft: { ...s.draft, text: join(s.draft.text, line) } } : s));
 
+  const results = server.key === `${date}|${source}` ? server.results : [];
+  const result = results.find((r) => r.gameid === gameid);
+
+  useEffect(() => {
+    if (!pickHalf.current || server.key !== `${date}|${source}`) return;
+    pickHalf.current = false;
+    const now = slotOf(games.current, new Date().toISOString(), server.results);
+    if (now && now.gameid === gameid) setTyp(now.typ);
+  }, [server, date, source, gameid]);
+
   const parsed = useMemo(() => parseBets(draft.text, { typ, types }), [draft.text, typ, types]);
   const entries = Object.values(parsed.grouped).flat();
   const issues = [...parsed.invalids, ...parsed.ambigs];
@@ -276,7 +293,7 @@ const QueueInsert: React.FC = () => {
     (["Open", "Close"] as Typ[]).forEach((t) => {
       const text = server.entries
         .filter((e) => {
-          const slot = slotOf(games.current, e.at);
+          const slot = slotOf(games.current, e.at, server.results);
           return kindOf(e) === kind && slot?.gameid === gameid && slot.typ === t;
         })
         .map((e) => clean(e.text))
@@ -290,7 +307,7 @@ const QueueInsert: React.FC = () => {
     server.key !== `${date}|${source}`
       ? 0
       : server.entries.filter((e) => {
-          const slot = slotOf(games.current, e.at);
+          const slot = slotOf(games.current, e.at, server.results);
           return kindOf(e) === k && slot?.gameid === gameid && slot.typ === typ;
         }).length;
 
@@ -301,6 +318,8 @@ const QueueInsert: React.FC = () => {
     ? holidayMessage
     : !source
     ? "Choose a WhatsApp group."
+    : result?.close_at && draft.ids.length === 0
+    ? "This game is closed: the Close result is in."
     : !game || !group
       ? "Choose a game. If none is listed, assign this group under Group assignments."
       : entries.length === 0
@@ -365,13 +384,14 @@ const QueueInsert: React.FC = () => {
           date={date}
           source={source}
           place={(found) => {
-            const slot = slotOf(games.current, found.at);
+            const slot = slotOf(games.current, found.at, results);
+            if (!slot) return `After the Close result · ${kindOf(found)}`;
             const name = games.current.find((g) => g.gameid === slot?.gameid)?.name.trim();
             return [name, slot?.typ, kindOf(found)].filter(Boolean).join(" · ");
           }}
           onOpen={(found, terms) => {
             setTarget({ id: found.id, text: found.text, terms });
-            const slot = slotOf(games.current, found.at);
+            const slot = slotOf(games.current, found.at, results);
             if (slot) {
               setGameid(slot.gameid);
               setTyp(slot.typ);
@@ -388,7 +408,13 @@ const QueueInsert: React.FC = () => {
         {!source
           ? "Assign a WhatsApp group under Group assignments to see its messages."
           : game && group
-            ? `Saves to ${game.name.trim()} / ${group.groupname}${times ? ` · ${times.open} to ${times.close}` : ""}`
+            ? `Saves to ${game.name.trim()} / ${group.groupname}${times ? ` · ${times.open} to ${times.close}` : ""} · ${
+                result?.close_at
+                  ? "Close result is in: this game is closed"
+                  : result?.open_at
+                    ? "Open result is in: new messages go to Close"
+                    : "Open result not in yet: messages stay in Open"
+              }`
             : "This group has no game and group assigned, so its messages are not shown. Assign it under Group assignments."}
       </p>
 
