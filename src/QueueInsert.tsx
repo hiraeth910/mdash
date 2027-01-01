@@ -352,11 +352,11 @@ const QueueInsert: React.FC = () => {
       <UserHeader />
       <div className="queued-toolbar">
         <h2>Queue Insert</h2>
-        <Select {...searchProps} showSearch optionFilterProp="label" placeholder="WhatsApp group" value={source} onChange={setSource} style={{ minWidth: 240 }}
+        <Select {...searchProps} showSearch optionFilterProp="label" placeholder="WhatsApp group" value={source} onChange={setSource} className="history-toolbar__select queue-insert__select"
           options={[...new Set(assignments.list.filter((a) => a.gameid !== null).map((a) => a.source_group))].map((name) => ({ value: name, label: name }))} />
         <DatePicker value={day} format="DD-MM-YYYY" allowClear={false} onChange={(d) => d && setDay(d)} disabledDate={(d) => d.isAfter(dayjs(businessDate()), "day")} />
         <QuickDates today={businessDate()} onPick={setDay} />
-        <Select<number> aria-label="Game" placeholder="Game" options={assigned.map((g) => ({ value: g.gameid, label: g.name.trim() }))} value={gameid} onChange={setGameid} disabled={assigned.length === 0} style={{ minWidth: 170 }} />
+        <Select<number> aria-label="Game" placeholder="Game" options={assigned.map((g) => ({ value: g.gameid, label: g.name.trim() }))} value={gameid} onChange={setGameid} disabled={assigned.length === 0} className="history-toolbar__select queue-insert__select" />
         <Select<Typ> aria-label="Open or Close" options={(["Open", "Close"] as Typ[]).map((t) => ({ value: t, label: `${t} · ${number.format(totals[t])}` }))} value={typ} onChange={setTyp} style={{ minWidth: 150 }} />
         <Button type={paused ? "primary" : "default"} icon={paused ? <CaretRightOutlined /> : <PauseOutlined />} onClick={() => setPaused((p) => !p)} disabled={!source}>
           {paused ? "Resume" : "Pause"}
