@@ -27,8 +27,8 @@ export interface ResultTimes {
 
 // Which of a group's games a message belongs to, and whether it is Open or Close. Games do not
 // overlap: each takes what comes after the one before it, up to shortly after its own close.
-// The results decide only the half: Open until the Open result is entered, Close after that. A late
-// message stays with its game's Close.
+// The results decide the half: Open until the Open result is entered, Close after that. A message
+// sent after the Close result goes to the group's next game; with none left it stays in Close.
 export const slotOf = (games: { gameid: number; description?: string }[], sentAt: string, results: ResultTimes[] = []): Slot | null => {
   const timed = games
     .flatMap((g) => {
@@ -42,9 +42,16 @@ export const slotOf = (games: { gameid: number; description?: string }[], sentAt
   const sent = new Date(sentAt).getTime();
   const ist = new Date(sent + 330 * 60000);
   const minute = fromOne(ist.getUTCHours(), ist.getUTCMinutes());
-  const game =
-    timed.find((g, i) => minute < Math.min(g.close + GRACE, timed[i + 1]?.open ?? 1440)) ?? timed[timed.length - 1];
-  const result = results.find((r) => r.gameid === game.gameid);
+  let index = timed.findIndex((g, i) => minute < Math.min(g.close + GRACE, timed[i + 1]?.open ?? 1440));
+  if (index < 0) index = timed.length - 1;
+  const resultOf = (i: number) => results.find((r) => r.gameid === timed[i].gameid);
+  while (index < timed.length - 1) {
+    const closeAt = resultOf(index)?.close_at;
+    if (!closeAt || sent < Date.parse(closeAt)) break;
+    index += 1;
+  }
+  const game = timed[index];
+  const result = resultOf(index);
   if (result?.open_at) return { gameid: game.gameid, typ: sent < Date.parse(result.open_at) ? "Open" : "Close" };
   // results from before entry times were kept have no Open time: the game's own time stands in
   if (result?.close_at) return { gameid: game.gameid, typ: minute < game.open ? "Open" : "Close" };
