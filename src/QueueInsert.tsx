@@ -318,8 +318,6 @@ const QueueInsert: React.FC = () => {
     ? holidayMessage
     : !source
     ? "Choose a WhatsApp group."
-    : result?.close_at && draft.ids.length === 0
-    ? "This game is closed: the Close result is in."
     : !game || !group
       ? "Choose a game. If none is listed, assign this group under Group assignments."
       : entries.length === 0
@@ -385,7 +383,6 @@ const QueueInsert: React.FC = () => {
           source={source}
           place={(found) => {
             const slot = slotOf(games.current, found.at, results);
-            if (!slot) return `After the Close result · ${kindOf(found)}`;
             const name = games.current.find((g) => g.gameid === slot?.gameid)?.name.trim();
             return [name, slot?.typ, kindOf(found)].filter(Boolean).join(" · ");
           }}
@@ -410,7 +407,7 @@ const QueueInsert: React.FC = () => {
           : game && group
             ? `Saves to ${game.name.trim()} / ${group.groupname}${times ? ` · ${times.open} to ${times.close}` : ""} · ${
                 result?.close_at
-                  ? "Close result is in: this game is closed"
+                  ? "Open and Close results are in"
                   : result?.open_at
                     ? "Open result is in: new messages go to Close"
                     : "Open result not in yet: messages stay in Open"
