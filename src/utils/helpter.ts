@@ -1,4 +1,5 @@
-export function fillWithNextValue(input: string, currentLine?: number): string {
+// endAtNumber: read a pair only up to its last number, so "7=1500...... DM" still counts as 7=1500
+export function fillWithNextValue(input: string, currentLine?: number, endAtNumber = false): string {
   const lines = input.split(/\r?\n/);
   const output: string[] = [];
   let nextValue: string | null = null;
@@ -16,7 +17,9 @@ export function fillWithNextValue(input: string, currentLine?: number): string {
     }
 
     // Detect a full key<separator>value pair ("x"/"X" counts as a separator too)
-    const fullPair = line.match(/^[0-9A-Za-z]+[=\-\+\:\;\,\.xX]([0-9A-Za-z]+)$/);
+    const fullPair =
+      line.match(/^[0-9A-Za-z]+[=\-\+\:\;\,\.xX]([0-9A-Za-z]+)$/) ??
+      (endAtNumber ? line.match(/^\d+\s*[=\-+:;,.xX]\s*(\d+)\D*$/) : null);
     if (fullPair) {
       // The line the cursor is on may still be mid-typed (e.g. "43-1" on the way to "43-10"), so
       // it can be a fill target but must never become the source value for earlier lines yet.

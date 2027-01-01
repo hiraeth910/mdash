@@ -381,7 +381,7 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
     // The line the cursor is on may still be mid-typed (e.g. "43-1" on the way to "43-10"), so it
     // must never be used as the source value for earlier bare/incomplete lines — only as a target
     // — and fillWithNextValue already leaves it untouched as a target too.
-    const normalized = needsFilling ? fillWithNextValue(cleaned, currentLine) : cleaned;
+    const normalized = needsFilling ? fillWithNextValue(cleaned, currentLine, dummy) : cleaned;
 
     if (normalized !== rawText) {
       const rawLines = rawText.split("\n");
