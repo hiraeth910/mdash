@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { everyWhileVisible } from "./utils/whileVisible";
 import { urlParam, useUrlChoice, useUrlDate, useUrlSync } from "./utils/urlState";
 import { Input, Button, message, Spin, Select, DatePicker } from "antd";
+import { PictureOutlined } from "@ant-design/icons";
 import { apiClient } from "./utils/api";
 import { getGames } from "./utils/gamesCache";
 import dayjs from "dayjs";
@@ -341,6 +342,14 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
     readInBox(images);
   };
 
+  // Pictures picked from the device are read by ChatGPT, like pasted ones.
+  const imageInput = useRef<HTMLInputElement>(null);
+  const handleImagePicked = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith("image/"));
+    e.target.value = ""; // so the same picture can be picked again
+    extractFromImages(files, readWithAi("/extract-bet-image"));
+  };
+
   // The Paste button sends the clipboard image to ChatGPT and fills the box above.
   const handlePasteButtonClick = async () => {
     try {
@@ -648,13 +657,24 @@ setGames(gamesResp.slice().sort((a, b) => extractSortKey(a) - extractSortKey(b))
             />
           </div>
 
-          <Button
-            className="btn-ghost btn-responsive"
-            onClick={handlePasteButtonClick}
-            disabled={extractingImages || locked}
-          >
-            Paste image (ChatGPT)
-          </Button>
+          <div className="image-buttons">
+            <Button
+              className="btn-ghost btn-responsive"
+              onClick={handlePasteButtonClick}
+              disabled={extractingImages || locked}
+            >
+              Paste image (ChatGPT)
+            </Button>
+            <Button
+              className="btn-ghost image-buttons__upload"
+              icon={<PictureOutlined />}
+              onClick={() => imageInput.current?.click()}
+              disabled={extractingImages || locked}
+              aria-label="Upload image"
+              title="Upload image"
+            />
+            <input ref={imageInput} type="file" accept="image/*" multiple hidden onChange={handleImagePicked} />
+          </div>
 
           <PanaButtons disabled={locked} onInsert={insertPana} />
 

@@ -802,3 +802,7 @@
 .insert-history-page .input-editor .cm-scroller::-webkit-scrollbar { width: 12px; }
 .insert-history-page .input-editor .cm-scroller::-webkit-scrollbar-thumb { background: var(--color-primary); border-radius: 6px; }
 .insert-history-page .input-editor .cm-scroller::-webkit-scrollbar-track { background: rgba(128, 128, 128, 0.18); }
+/* paste and upload side by side */
+.image-buttons { display: flex; gap: 8px; align-items: stretch; }
+.image-buttons > .btn-responsive { flex: 1; min-width: 0; }
+.image-buttons .image-buttons__upload.ant-btn { flex: none; width: 48px; height: auto; margin: 0; }
